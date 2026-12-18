@@ -41,6 +41,20 @@ Go from your work laptop to your personal computer without reaching for the moni
 |:---:|:---:|
 | <img src="Docs/Previews/bluetooth.png" width="330" alt="Choose a Bluetooth keyboard and mouse in Conflux"> | <img src="Docs/Previews/usbGroup.png" width="330" alt="Review the devices detected on a USB switch"> |
 
+## Try the 1.7 Source Preview
+
+The GitHub downloads and Homebrew cask below still point to 1.6. [Build locally](#build-from-source) for the following additions.
+
+| Feature | Where to Find It |
+|---|---|
+| [Linked Mouse](Docs/Linked.md) | Switch only your keyboard. Conflux can route the Mac pointer to Linux for one trip with your permission. |
+| [Apple Shortcuts](Docs/Mac.md#new-in-the-local-17-build) | Switch a display or check compatibility. Ad hoc builds may require the **Run Shell Script** fallback. |
+| [Stream Deck](Docs/StreamDeck.md) | Assign a display or workspace to a key on Mac or Windows. |
+| [Desktop Setup](Docs/Setup.md#graphical-setup) | Open **Conflux.exe** on Windows or **Conflux Switch** on Linux. Minimize to the tray without keeping a console open. |
+| [Restore Windows](Docs/WindowsOnMac.md) | On Mac, opt in to restore eligible windows when a disconnected display returns. |
+
+Linux setup has run on a virtual desktop. The linked receiver has passed encrypted loopback and simulated desktop tests. Hardware tests are still needed for Windows, Stream Deck, physical USB switches, multi-monitor desks, linked handoff and restoring third-party windows.
+
 ## Installation
 
 [**Download the 1.6 preview**](https://github.com/codelikeabhi/conflux/releases/tag/v1.6.0) · [Mac Guide](Docs/Mac.md) · [Linux & Windows Guide](Docs/Setup.md) · [Build From Source](#build-from-source)
@@ -146,13 +160,17 @@ Each row highlights one workflow. Platform support varies by hardware and OS ver
 
 Run from the project root. Builds go into `dist/`.
 
-**Mac** · Use Xcode or Command Line Tools with the macOS 26 SDK or later. Quit Conflux before rebuilding.
+**Mac** · Use full Xcode with Swift Build and the macOS 26 SDK or later. The app build extracts Shortcuts metadata with Xcode. Quit Conflux before rebuilding.
 
 ```sh
 swift test
 ./build.sh
 open dist/Conflux.app
 ```
+
+For the optional encrypted loopback test, run `(cd Switch && go test -c -o ../.build/receiver-test .)` followed by `CONFLUX_TEST_GO="$PWD/.build/receiver-test" swift test`. Enable the read-only hardware test with `CONFLUX_HARDWARE=1` and the isolated window check with `CONFLUX_TEST_OWN_WINDOW=1`.
+
+For the Stream Deck installer, see [plugin build instructions](Docs/StreamDeck.md).
 
 **Linux & Windows** · Use Go 1.23 or later, Bash, zip and tar. For Linux packages and checksums, install [nFPM](https://nfpm.goreleaser.com/docs/configuration/) and run `./build-switch.sh --packages` in place of the last command.
 

@@ -25,6 +25,15 @@ For automatic startup, turn on **Help → Launch at Login** in the installed app
 
 Choose **This Mac** or **Other Computer** to change the picture on a single standard display. Use [Workspaces](#workspaces) for multiple displays. These controls leave your keyboard and mouse connected where they are. To have the picture follow the devices instead, choose one mode under **Devices**. Choose **Off** for manual control.
 
+### New in the Local 1.7 Build
+
+The locally built app uses an ad hoc signature by default. On the test Mac, macOS indexed the two actions but declined registration without an Apple Team ID. Native Shortcuts invocation remains unverified. If you have an Apple signing identity, build with `CONFLUX_SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" ./build.sh`, substituting the exact name from `security find-identity -v -p codesigning`.
+
+- In **Shortcuts**, search for **Conflux**. Start with **Check Display Compatibility** for a read-only report. Add **Switch Display** and choose **This Mac** before creating an **Other Computer** action. **Work**, **Personal** and **Mixed** require a verified multi-display workspace. Arrival Mode permits only the local destination. These actions change the picture only and require an unlocked Mac.
+- If the actions are missing or cannot run, use **Run Shell Script** with the full path to the companion executable. For a local build in `~/Conflux`, try `"$HOME/Conflux/dist/conflux" check` for the dedicated profile or append `standard` for other displays. For a return action, replace `check` with `usb-c` for the dedicated profile or `workspace local` for a saved standard setup. These commands run independently of the app’s window restoration.
+- [Set up a Stream Deck key](StreamDeck.md) or enable [Restore Windows](WindowsOnMac.md) under **Help**.
+- To switch just the keyboard and keep the mouse on your Mac, try [Linked Mouse](Linked.md).
+
 ### Keyboard Shortcuts
 
 | Default | Action |
@@ -98,7 +107,7 @@ Run `conflux --help` to check the installed tool. For ZIP installations, run `./
 The command prints each monitor’s reported input after a successful switch. Verify the pictures during setup. Use the [model-specific commands](#lg-34u640b) for the separate LG profile.
 
 <details>
-<summary><strong>Apple Shortcuts &amp; Stream Deck</strong></summary>
+<summary><strong>Shell and Hotkey Alternatives for 1.6</strong></summary>
 
 Run `command -v conflux` in Terminal to find the installed path. Replace the path in this example if yours differs. Start with a return command and test it before creating an away action.
 
@@ -226,9 +235,9 @@ See [LG’s timing tables](https://gscs-b2c.lge.com/open/downloadFile?fileId=gqn
 ## Network Sharing With Linux
 
 <details>
-<summary><strong>Experimental Deskflow Receiver · LG Profile Only</strong></summary>
+<summary><strong>Experimental Deskflow Receiver</strong></summary>
 
-This experimental mode requires the Mac LG profile and a separate receiver on Linux. The Conflux Switch package serves a different purpose and cannot receive keystrokes. Conflux targets the [Deskflow 1.27 client](https://github.com/deskflow/deskflow/releases/tag/v1.27.0) using [Synergy protocol 1.6](https://github.com/deskflow/deskflow/blob/v1.27.0/src/lib/client/Client.cpp). The handshake and input packets have been tested on loopback. A live Linux desktop test is still needed.
+This mode uses a separate receiver on Linux. For pointer-only sharing with Conflux 1.7 see [Linked Mouse](Linked.md). The Conflux Switch package serves a different purpose and cannot receive keystrokes. Conflux targets the [Deskflow 1.27 client](https://github.com/deskflow/deskflow/releases/tag/v1.27.0) using [Synergy protocol 1.6](https://github.com/deskflow/deskflow/blob/v1.27.0/src/lib/client/Client.cpp). The handshake and input packets have been tested on loopback. A live Linux desktop test is still needed.
 
 1. Put both machines on the same trusted local network. On Linux, open Deskflow as a **client**. Enable TLS and peer fingerprint verification. On Wayland, allow the input control request from the desktop portal. See [Deskflow's Linux notes](https://github.com/deskflow/deskflow#readme) if the portal is missing.
 2. Obtain the **Linux client's own** certificate fingerprint from Deskflow. If needed, use the certificate path shown in its security settings with `openssl x509 -in /path/to/certificate.pem -noout -fingerprint -sha256`. Transfer only the 64 hex digits, optionally separated by colons. Keep the PEM file private.
