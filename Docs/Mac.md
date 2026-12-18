@@ -10,6 +10,28 @@ The screenshots show the Reduce Transparency layout. The system provides the gla
 |:---:|:---:|
 | ![Conflux in light mode with MacBook on USB-C and Linux on HDMI 1](Previews/light.png) | ![Conflux in dark mode with Single selected and both picture sliders visible](Previews/dark.png) |
 
+### Homebrew Setup
+
+This repository doubles as a [Homebrew tap](https://docs.brew.sh/Taps). The [Conflux cask](../Casks/conflux.rb) installs the 1.5 preview on Apple Silicon Macs running macOS 13 or later.
+
+If you installed the ZIP, quit Conflux and move the existing app out of Applications before installing. If you put a standalone `conflux` command on your PATH, check `which -a conflux` for duplicate copies.
+
+```sh
+brew tap codelikeabhi/conflux https://github.com/codelikeabhi/conflux.git
+brew install --cask codelikeabhi/conflux/conflux
+open /Applications/Conflux.app
+```
+
+The app appears in the menu bar. Run `conflux --help` to check the LG command-line tool without changing the display. To install only the app, add `--no-binaries` to the install command.
+
+| Action | Command |
+|---|---|
+| Update After Quitting Conflux | `brew update && brew upgrade --cask codelikeabhi/conflux/conflux` |
+| Uninstall | `brew uninstall --cask codelikeabhi/conflux/conflux` |
+| Remove the Tap After Uninstalling | `brew untap codelikeabhi/conflux` |
+
+Uninstalling leaves your preferences and monitor pairing in place. The preview is ad hoc signed and unnotarized. If macOS blocks it, [build from source](../README.md#build-from-source).
+
 ### Standard DDC/CI Monitors
 
 1. Run the 1.5 preview with one external monitor connected. Enable DDC/CI on the monitor and show this Mac full screen.
@@ -24,7 +46,7 @@ The screenshots show the Reduce Transparency layout. The system provides the gla
 ### LG 34U640B
 
 1. Connect the LG directly to an Apple Silicon Mac over **USB-C**. Connect the second computer to **HDMI 1**.
-2. Extract the Mac preview ZIP and move **Conflux.app** to Applications. The separate `conflux` executable is optional.
+2. Install with [Homebrew](#homebrew-setup) or [download the Mac ZIP](../README.md#macos) and move **Conflux.app** to Applications.
 3. Open Conflux and click the display icon in the menu bar. Look for the green dot and **DDC Connected**. There is no Dock window.
 
 Conflux targets macOS 13 or later. The preview is ad hoc signed and has not been notarized by Apple. If macOS blocks the download, you can [build from source](../README.md#build-from-source).
@@ -121,7 +143,7 @@ Click **Shortcuts** to change the final key or select **Off**. The modifiers are
 
 ## Command Line
 
-Run the optional CLI from the unzipped folder. If you have never opened the app, run `status` first to pair the monitor.
+With Homebrew, use `conflux` in place of `./conflux` in the examples below. For a ZIP installation, run the commands from the extracted folder. If you have never opened the app, run `status` first to pair the monitor.
 
 ```sh
 ./conflux status

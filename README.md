@@ -55,7 +55,15 @@ This guide covers the **1.5 preview**. Check the version on [GitHub Releases](ht
 
 ### macOS
 
-On an **Apple Silicon Mac with macOS 13 or later**, extract `Conflux-1.5.0-macOS-arm64.zip`. Move **Conflux.app** to Applications, open it and click the display icon in the menu bar. Keep the separate `conflux` executable if you want [Apple Shortcuts or shell commands](Docs/Mac.md#command-line).
+On an **Apple Silicon Mac with macOS 13 or later**, install the menu bar app and LG command-line tool with [Homebrew](https://brew.sh/).
+
+```sh
+brew tap codelikeabhi/conflux https://github.com/codelikeabhi/conflux.git && brew install --cask codelikeabhi/conflux/conflux
+```
+
+Open **Conflux** from Applications and click its menu bar icon. See [Homebrew Setup](Docs/Mac.md#homebrew-setup) for upgrades, removal or switching from a ZIP installation.
+
+**Prefer a ZIP?** Extract [Conflux for Mac](https://github.com/codelikeabhi/conflux/releases/download/v1.5.0/Conflux-1.5.0-macOS-arm64.zip) and move **Conflux.app** to Applications. Keep the separate `conflux` executable for [Apple Shortcuts or shell commands](Docs/Mac.md#command-line).
 
 The preview is ad hoc signed and unnotarized. If macOS blocks it, build locally. Liquid Glass is available on macOS 26 and later.
 
