@@ -36,3 +36,5 @@ contents:
     dst: /usr/share/applications/conflux-switch.desktop
   - src: Sources/ConfluxMenu/Assets/Conflux.png
     dst: /usr/share/pixmaps/conflux-switch.png
+  - src: Packaging/Notices.txt
+    dst: /usr/share/licenses/conflux-switch/Notices.txt

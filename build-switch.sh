@@ -23,10 +23,10 @@ for os in windows linux; do
         archive="Conflux-$VERSION-$os-$label"
         mkdir -p "$dest"
         (cd Switch; GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags '-s -w' -o "../$dest/$file" .)
-        cp Docs/Setup.md "$dest/Setup.md"
-        (cd "$dest"; zip -qX - "$file" Setup.md > "../../$archive.zip")
+        cp Docs/Setup.md Packaging/Notices.txt "$dest/"
+        (cd "$dest"; zip -qX - "$file" Setup.md Notices.txt > "../../$archive.zip")
         if [[ "$os" == linux ]]; then
-            COPYFILE_DISABLE=1 tar "${owner[@]}" -czf "dist/$archive.tar.gz" -C "$dest" "$file" Setup.md
+            COPYFILE_DISABLE=1 tar "${owner[@]}" -czf "dist/$archive.tar.gz" -C "$dest" "$file" Setup.md Notices.txt
             if [[ "${1:-}" == --packages ]]; then
                 # nFPM expands version and arch variables, but treats src as a literal path.
                 sed "s|@BINARY@|$dest/$file|" Packaging/nfpm.yaml > "dist/portable/nfpm-$arch.yaml"
