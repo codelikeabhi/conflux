@@ -11,7 +11,7 @@ import (
 
 const caps = "(prot(monitor)model(any 60(aa))vcp(10 12 60(0f 11 12) D6(01 04)))"
 
-var profile = Profile{Screen{"display", "Test display"}, Device{"key", "Keyboard"}, Device{"mouse", "Mouse"}, 15, 17, true}
+var profile = Profile{Screen{"display", "Test display"}, Device{"key", "Keyboard"}, Device{"mouse", "Mouse"}, 15, 17, true, false}
 
 type fake struct {
 	current     int
@@ -141,7 +141,66 @@ func TestSetupCancellation(t *testing.T) {
 	defer func() { reader = old }()
 	reader = bufio.NewReader(strings.NewReader("1\n1\n1\n1\n1\nNO\n"))
 	f := &fake{current: 15}
-	if setup(f) == nil || len(f.writes) != 0 {
+	if setup(f, false) == nil || len(f.writes) != 0 {
 		t.Fatal("unexpected setup write")
+	}
+}
+
+func TestSetupMenus(t *testing.T) {
+	_, first := menuOptions(Profile{})
+	if !slices.Equal(first, []string{"scan", "setup", "setup --manual", "quit"}) {
+		t.Fatal(first)
+	}
+	p := profile
+	p.Other = 0
+	_, arrival := menuOptions(p)
+	if slices.Contains(arrival, "other") || !slices.Contains(arrival, "watch") {
+		t.Fatal(arrival)
+	}
+	p = Profile{Screen: profile.Screen, Home: 15, Other: 17, Manual: true, Verified: true}
+	_, manual := menuOptions(p)
+	if slices.Contains(manual, "watch") || !slices.Contains(manual, "shortcuts") {
+		t.Fatal(manual)
+	}
+	f := &fake{current: 15}
+	if listen(f, p, true, false) == nil || len(f.writes) != 0 {
+		t.Fatal("manual watcher")
+	}
+	if request(f, p, 17, skip) != nil || !slices.Equal(f.writes, []int{17}) {
+		t.Fatal(f)
+	}
+	p.Other = 0
+	if p.valid() {
+		t.Fatal("manual profile cannot claim unrelated inputs")
+	}
+}
+
+func TestSessionLock(t *testing.T) {
+	dir := t.TempDir()
+	for _, key := range []string{"HOME", "XDG_CONFIG_HOME", "AppData"} {
+		t.Setenv(key, dir)
+	}
+	a, err := acquire("session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, e := acquire("session"); e == nil {
+		b.Close()
+		t.Error("duplicate listener")
+	}
+	a.Close()
+	c, err := acquire("session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+}
+
+func TestMissingTools(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	for _, tool := range []string{"ddcutil", "bluetoothctl"} {
+		if _, err := run(tool); err == nil || !strings.Contains(err.Error(), "install") {
+			t.Fatal(err)
+		}
 	}
 }

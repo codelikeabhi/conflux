@@ -57,6 +57,9 @@ func shortcutInput(p Profile, id string) int {
 }
 
 func listen(hw hardware, p Profile, follow, keys bool) error {
+	if follow && p.Manual {
+		return errors.New("choose Set Up Devices and Monitor to enable Bluetooth Follow")
+	}
 	var events chan string
 	var stopped chan error
 	if keys {
@@ -115,7 +118,14 @@ func listen(hw hardware, p Profile, follow, keys bool) error {
 			continue
 		}
 		fmt.Println("Requesting", label(target))
-		if err := request(hw, p, target, time.Sleep); err != nil {
+		transaction, err := acquire("display")
+		if err != nil {
+			fmt.Println(err)
+			continue
+		}
+		err = request(hw, p, target, time.Sleep)
+		transaction.Close()
+		if err != nil {
 			return fmt.Errorf("%w. Switching stopped. Recover with the monitor's Input menu", err)
 		}
 		fmt.Println("Monitor reports", label(target))

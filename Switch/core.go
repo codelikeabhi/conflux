@@ -34,6 +34,7 @@ type Profile struct {
 	Keyboard, Mouse Device
 	Home, Other     int // Other == 0 means claim this input only on arrival
 	Verified        bool
+	Manual          bool
 }
 
 func digest(v string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(v))) }
@@ -55,7 +56,18 @@ func run(name string, args ...string) (string, error) {
 		return "", fmt.Errorf("%s timed out", filepath.Base(name))
 	}
 	if err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			if name == "bluetoothctl" {
+				return "", errors.New("install BlueZ with bluetoothctl (bluez-utils on Arch)")
+			}
+			if name == "ddcutil" {
+				return "", errors.New("install ddcutil with your package manager and try again")
+			}
+		}
 		if e, ok := err.(*exec.ExitError); ok && len(e.Stderr) > 0 {
+			if name == "ddcutil" && strings.Contains(strings.ToLower(string(e.Stderr)), "permission denied") {
+				return "", errors.New("DDC access denied. Check ddcutil detect as your regular user and the distribution’s I²C permissions")
+			}
 			return "", fmt.Errorf("%s: %.240s", filepath.Base(name), clean(string(e.Stderr)))
 		}
 		return "", err
@@ -174,7 +186,13 @@ func label(n int) string {
 	return fmt.Sprintf("%s (0x%02X)", name, n)
 }
 func (p Profile) valid() bool {
-	return p.Screen.ID != "" && p.Keyboard.ID != "" && p.Mouse.ID != "" && p.Keyboard.ID != p.Mouse.ID && p.Home > 0 && p.Home < 255 && p.Other >= 0 && p.Other < 255 && p.Home != p.Other
+	if p.Screen.ID == "" || p.Home < 1 || p.Home > 254 || p.Other < 0 || p.Other > 254 || p.Home == p.Other {
+		return false
+	}
+	if p.Manual {
+		return p.Other != 0 && p.Keyboard.ID == "" && p.Mouse.ID == ""
+	}
+	return p.Keyboard.ID != "" && p.Mouse.ID != "" && p.Keyboard.ID != p.Mouse.ID
 }
 func snapshot(hw hardware, id string) (Reading, []int, error) {
 	r, err := hw.read(id)
