@@ -4,8 +4,20 @@ import OSLog
 import SwiftUI
 
 enum Brand {
-    static let mark = Bundle.main.url(forResource: "Mark", withExtension: "png").flatMap(
-        NSImage.init(contentsOf:))
+    static let mark: NSImage? = {
+        if let url = Bundle.main.url(forResource: "Mark", withExtension: "png"),
+            let image = NSImage(contentsOf: url)
+        {
+            return image
+        }
+        #if SWIFT_PACKAGE
+            if Bundle.main.bundleURL.pathExtension != "app" {
+                return Bundle.module.url(forResource: "Conflux", withExtension: "png")
+                    .flatMap(NSImage.init(contentsOf:))
+            }
+        #endif
+        return NSImage(named: NSImage.applicationIconName)
+    }()
     static let menuIcon: NSImage? = {
         guard let icon = mark?.copy() as? NSImage else { return nil }
         icon.size = NSSize(width: 20, height: 20)
@@ -300,30 +312,30 @@ struct MenuBarUI: View {
         if model.standard {
             if let operation = model.operation { return operation }
             guard let input = model.input else { return "Check DDC/CI" }
-            return model.standardReady
-                ? "Input  ·  " + StandardInput.label(input.current) : "Choose inputs"
+            if model.standardReady { return "Input  ·  " + StandardInput.label(input.current) }
+            return model.tested == nil ? "Monitor Setup" : "Confirm Inputs"
         }
         guard let snapshot = model.snapshot else {
-            return model.busy ? "Connecting…" : "Display unavailable"
+            return model.busy ? "Connecting…" : "Display Unavailable"
         }
         if let operation = model.operation { return operation }
         if model.devices.listening {
             return model.devices.status == .connected
-                ? "Linux connected" : "Waiting for Linux"
+                ? "Linux Connected" : "Waiting for Linux"
         }
-        if keys.warning != nil { return "Check keyboard shortcuts" }
-        if !snapshot.healthy { return "Incomplete DDC response" }
+        if keys.warning != nil { return "Check Keyboard Shortcuts" }
+        if !snapshot.healthy { return "Incomplete DDC Response" }
         if let feedback = model.feedback { return feedback }
         if model.devices.mode == .bluetooth {
             let follow = model.devices.following
-            if mode != .single { return "Bluetooth follow paused" }
-            if follow.ready { return "Bluetooth follow ready" }
-            if follow.waitingForSecond { return "Waiting for second device" }
+            if mode != .single { return "Bluetooth Follow Paused" }
+            if follow.ready { return "Bluetooth Follow Ready" }
+            if follow.waitingForSecond { return "Waiting for Second Device" }
             if follow.awaitingConfirmation { return "Checking device switch…" }
-            if follow.expectingReturn { return "Both devices away" }
-            return "Reconnect both devices"
+            if follow.expectingReturn { return "Both Devices Away" }
+            return "Reconnect Both Devices"
         }
-        return "DDC connected"
+        return "DDC Connected"
     }
 
     var body: some View {
@@ -337,7 +349,7 @@ struct MenuBarUI: View {
                 case .shortcuts: shortcutList
                 case .devices:
                     VStack(alignment: .leading, spacing: 10) {
-                        paneHeader("Keyboard & mouse")
+                        paneHeader("Keyboard & Mouse")
                         DevicesPane(
                             devices: model.devices, busy: model.busy, mode: mode, standard: model.standard)
                     }
@@ -346,7 +358,7 @@ struct MenuBarUI: View {
                     if let problem = model.error {
                         errorView(problem)
                     } else if model.standard, let input = model.input {
-                        StandardPane(model: model, input: input)
+                        StandardPane(model: model, input: input).id(input.id)
                     } else if let snapshot = model.snapshot {
                         controls(snapshot)
                     } else {
@@ -405,13 +417,13 @@ struct MenuBarUI: View {
             Button {
                 model.run()
             } label: {
-                Text("Try again").padding(.horizontal, 16).frame(height: 32)
+                Text("Try Again").padding(.horizontal, 16).frame(height: 32)
             }.buttonStyle(PanelButton(selected: true)).disabled(model.busy)
-            Button(model.standard ? "Use LG 34U640B controls" : "Set up another monitor") {
+            Button(model.standard ? "Use LG 34U640B Controls" : "Set Up Another Monitor") {
                 model.useStandard(!model.standard)
             }.disabled(model.busy)
             if model.standard && model.profile != nil {
-                Button("Reset input setup") { model.useStandard(true) }.disabled(model.busy)
+                Button("Reset Input Setup") { model.useStandard(true) }.disabled(model.busy)
             }
         }.padding(.horizontal, 16)
     }
@@ -463,7 +475,7 @@ struct MenuBarUI: View {
                     switch mode {
                     case .single:
                         if let last = model.snapshot?.lastRequest {
-                            Text("Last request · \(last.source.name)")
+                            Text("Last Request · \(last.source.name)")
                                 .help("Sent \(last.date.formatted()). This LG cannot confirm which input is visible.")
                         }
                     case .pip: Text("Close PIP to switch")
@@ -477,7 +489,7 @@ struct MenuBarUI: View {
                 HStack(spacing: 10) {
                     input(.usbC, device: "MacBook", icon: "laptopcomputer")
                     input(
-                        .hdmi1, device: model.devices.listening ? "Linux + input" : "Linux",
+                        .hdmi1, device: model.devices.listening ? "Linux + Input" : "Linux",
                         icon: "desktopcomputer"
                     )
                     .disabled(model.devices.listening && model.devices.status != .connected)
@@ -578,7 +590,7 @@ struct MenuBarUI: View {
 
     private var shortcutList: some View {
         VStack(alignment: .leading, spacing: 12) {
-            paneHeader("Keyboard shortcuts")
+            paneHeader("Keyboard Shortcuts")
             Text("⌃ Control     ⌥ Option     ⌘ Command")
                 .font(.system(size: 12)).foregroundStyle(detailColor)
             Divider()
@@ -588,11 +600,11 @@ struct MenuBarUI: View {
                 }
             ) { item in
                 HStack {
-                    Text(model.standard ? (item == .mac ? "This Mac" : "Other computer") : item.title)
+                    Text(model.standard ? (item == .mac ? "This Mac" : "Other Computer") : item.title)
                     Spacer()
                     Text("⌃⌥⌘").foregroundStyle(detailColor)
                     Picker(
-                        model.standard ? (item == .mac ? "This Mac" : "Other computer") : item.title,
+                        model.standard ? (item == .mac ? "This Mac" : "Other Computer") : item.title,
                         selection: Binding(
                             get: { keys.selected[item] ?? 0 },
                             set: { keys.bind(item, to: $0) })
@@ -609,29 +621,29 @@ struct MenuBarUI: View {
 
     private var help: some View {
         VStack(alignment: .leading, spacing: 10) {
-            paneHeader("Monitor help")
+            paneHeader("Monitor Help")
             Divider()
             if model.standard {
-                heading("Return to this Mac")
+                heading("Return to This Mac")
                 Text("Choose the Mac’s input on the monitor. USB-C may appear as DisplayPort.")
                     .foregroundStyle(detailColor)
-                heading("Missing inputs?")
+                heading("Missing Inputs?")
                 Text("Enable DDC/CI and use full screen.").foregroundStyle(detailColor)
                 HStack {
-                    Button("Reset inputs") { model.useStandard(true) }
+                    Button("Reset Inputs") { model.useStandard(true) }
                     Button("Use LG 34U640B") { model.useStandard(false) }
                 }.disabled(model.busy)
             } else {
-                topic(.recovery, "Return to this Mac", "On the LG, choose Input → USB-C.")
+                topic(.recovery, "Return to This Mac", "On the LG, choose Input → USB-C.")
                 topic(
-                    .timing, "Linux resolution",
+                    .timing, "Linux Resolution",
                     "HDMI 2.1   3440 × 1440 at 100 Hz\nHDMI 1.4   3440 × 1440 at 50 Hz\nPBP           1720 × 1440 at 60 Hz"
                 )
                 topic(
                     .inset, "Picture in Picture",
                     "Start PIP on the LG. Use Close PIP in Conflux to return to Single.")
                 Divider()
-                Button("Set up another monitor") { model.useStandard(true) }.disabled(model.busy)
+                Button("Set Up Another Monitor") { model.useStandard(true) }.disabled(model.busy)
             }
         }
         .font(.system(size: 13))

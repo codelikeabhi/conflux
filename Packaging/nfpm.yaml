@@ -34,5 +34,5 @@ contents:
     dst: /usr/share/doc/conflux-switch/Setup.md
   - src: Packaging/conflux-switch.desktop
     dst: /usr/share/applications/conflux-switch.desktop
-  - src: Assets/Conflux.png
+  - src: Sources/ConfluxMenu/Assets/Conflux.png
     dst: /usr/share/pixmaps/conflux-switch.png

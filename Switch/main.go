@@ -97,7 +97,7 @@ func setup(hw hardware) error {
 	for _, s := range displays {
 		names = append(names, s.Name)
 	}
-	n, err := choose("Choose a monitor", names)
+	n, err := choose("Choose a Monitor", names)
 	if err != nil {
 		return err
 	}
@@ -118,14 +118,14 @@ func setup(hw hardware) error {
 	for _, d := range devices {
 		names = append(names, d.Name)
 	}
-	n, err = choose("Choose a keyboard", names)
+	n, err = choose("Choose a Keyboard", names)
 	if err != nil {
 		return err
 	}
 	p.Keyboard = devices[n]
 	names = append(names[:n], names[n+1:]...)
 	devices = append(devices[:n], devices[n+1:]...)
-	n, err = choose("Choose a mouse", names)
+	n, err = choose("Choose a Mouse", names)
 	if err != nil {
 		return err
 	}
@@ -134,8 +134,8 @@ func setup(hw hardware) error {
 		return errors.New("choose two distinct devices with stable identities")
 	}
 	mode, err := choose("How should switching work?", []string{
-		"Two computers — switch both ways from here",
-		"Arrival mode — switch only when both devices arrive here",
+		"Two Computers — switch both ways from here",
+		"Arrival Mode — switch only when both devices arrive here",
 	})
 	if err != nil {
 		return err
@@ -150,7 +150,7 @@ func setup(hw hardware) error {
 			names = append(names, label(port))
 		}
 	}
-	n, err = choose("Choose a second connected input", names)
+	n, err = choose("Choose a Second Connected Input", names)
 	if err != nil {
 		return err
 	}
@@ -176,7 +176,7 @@ func setup(hw hardware) error {
 	if err = save(p); err != nil {
 		return err
 	}
-	fmt.Println("Saved. Choose Follow devices to start.")
+	fmt.Println("Saved. Choose Follow Devices to start.")
 	return nil
 }
 func roundTrip(hw hardware, p Profile, target int, wait func(time.Duration)) error {
@@ -192,7 +192,7 @@ func roundTrip(hw hardware, p Profile, target int, wait func(time.Duration)) err
 func watch(hw hardware, p Profile) error {
 	fmt.Println("Following devices. Ctrl+C stops switching.")
 	if p.Other == 0 {
-		fmt.Println("Arrival mode selects this input only.")
+		fmt.Println("Arrival Mode selects this input only.")
 	} else {
 		fmt.Println("Switch devices about five seconds apart.")
 	}
@@ -283,7 +283,7 @@ func action(hw hardware, cmd string) error {
 			if p.Other > 0 {
 				fmt.Println("Other:", label(p.Other))
 			} else {
-				fmt.Println("Arrival mode")
+				fmt.Println("Arrival Mode")
 			}
 			fmt.Println("Devices:", clean(p.Keyboard.Name), "/", clean(p.Mouse.Name))
 			r, _, err := snapshot(hw, p.Screen.ID)
@@ -314,9 +314,9 @@ func menu(hw hardware) {
 		}
 		return
 	}
-	fmt.Println("Conflux • Bluetooth monitor switching")
+	fmt.Println("Conflux • Bluetooth Monitor Switching")
 	for {
-		n, err := choose("Choose an action", []string{"Check compatibility (read only)", "Set up devices and monitor", "Follow devices", "View setup", "This computer", "Other computer", "Quit"})
+		n, err := choose("Choose an Action", []string{"Check Compatibility (Read Only)", "Set Up Devices and Monitor", "Follow Devices", "View Setup", "This Computer", "Other Computer", "Quit"})
 		if err != nil || n == 6 {
 			return
 		}

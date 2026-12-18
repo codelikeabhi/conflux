@@ -75,9 +75,9 @@ struct DevicesPane: View {
                 ForEach(options) { item in
                     Button(item.name + " · " + item.id.prefix(5)) { devices.choose(item) }
                 }
-                Button("Refresh devices") { devices.sample() }
+                Button("Refresh Devices") { devices.sample() }
             } label: {
-                Text(selected?.name ?? (keyboard ? "Choose keyboard" : "Choose mouse"))
+                Text(selected?.name ?? (keyboard ? "Choose Keyboard" : "Choose Mouse"))
                     .lineLimit(1)
             }
             .accessibilityLabel(keyboard ? "Keyboard" : "Mouse")
@@ -114,7 +114,7 @@ struct DevicesPane: View {
                 }
             } else {
                 HStack {
-                    Text("Linux SHA-256 fingerprint").font(.system(size: 13, weight: .semibold))
+                    Text("Linux SHA-256 Fingerprint").font(.system(size: 13, weight: .semibold))
                     Spacer()
                     Button("Paste") {
                         if let text = NSPasteboard.general.string(forType: .string),
@@ -129,7 +129,7 @@ struct DevicesPane: View {
                 }
                 fingerprintField
                 HStack {
-                    Button("Start listening") { devices.startListening() }
+                    Button("Start Listening") { devices.startListening() }
                         .buttonStyle(PanelButton(selected: true, padded: true))
                         .disabled(SharingIdentity.normalize(devices.pin) == nil)
                         .opacity(SharingIdentity.normalize(devices.pin) == nil ? 0.62 : 1)
@@ -191,7 +191,7 @@ struct DevicesPane: View {
                     lineWidth: editingPin ? 2 : 1
                 ).allowsHitTesting(false)
             )
-            .accessibilityLabel("Linux SHA-256 certificate fingerprint")
+            .accessibilityLabel("Linux SHA-256 Certificate Fingerprint")
             .accessibilityHint("Enter the 64 hexadecimal digits shown by Deskflow.")
     }
 }

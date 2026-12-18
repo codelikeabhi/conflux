@@ -7,7 +7,9 @@ let package = Package(
     targets: [
         .target(name: "ConfluxKit"),
         .executableTarget(name: "conflux", dependencies: ["ConfluxKit"]),
-        .executableTarget(name: "ConfluxMenu", dependencies: ["ConfluxKit"]),
+        .executableTarget(
+            name: "ConfluxMenu", dependencies: ["ConfluxKit"],
+            resources: [.copy("Assets/Conflux.png")]),
         .testTarget(name: "ConfluxKitTests", dependencies: ["ConfluxKit"])
     ]
 )

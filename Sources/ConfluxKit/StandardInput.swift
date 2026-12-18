@@ -8,10 +8,10 @@ public struct StandardInput: Equatable {
 
     public static func label(_ code: Int) -> String {
         let names = [
-            1: "VGA 1", 2: "VGA 2", 3: "DVI 1", 4: "DVI 2", 15: "DP 1", 16: "DP 2", 17: "HDMI 1",
+            1: "VGA 1", 2: "VGA 2", 3: "DVI 1", 4: "DVI 2", 15: "DisplayPort 1", 16: "DisplayPort 2", 17: "HDMI 1",
             18: "HDMI 2",
         ]
-        return String(format: "%@ · %02X", names[code] ?? "Input", code)
+        return names[code] ?? String(format: "Input 0x%02X", code)
     }
 
     static func selectors(_ capabilities: String) throws -> [Int] {

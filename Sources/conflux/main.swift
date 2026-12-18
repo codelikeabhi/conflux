@@ -20,7 +20,7 @@ do {
         print("LG 34U640B · DDC \(s.healthy ? "connected" : "incomplete")")
         print("Mode \(s.mode?.name ?? "unknown")")
         if let last = s.lastRequest {
-            print("Last request · \(last.source.name) · \(last.date.formatted())")
+            print("Last Request · \(last.source.name) · \(last.date.formatted())")
         }
         print(
             "Brightness \(s.brightness.map(String.init) ?? "?") · Contrast \(s.contrast.map(String.init) ?? "?")"

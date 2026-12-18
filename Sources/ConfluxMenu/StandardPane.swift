@@ -6,6 +6,7 @@ struct StandardPane: View {
     let input: StandardInput
     @State private var target = 0
     @State private var arrival = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -14,7 +15,7 @@ struct StandardPane: View {
                 GlassGroup {
                     HStack(spacing: 10) {
                         port("This Mac", profile.home, .usbC)
-                        if !profile.arrivalOnly { port("Other computer", profile.other, .hdmi1) }
+                        if !profile.arrivalOnly { port("Other Computer", profile.other, .hdmi1) }
                     }
                 }
                 Divider()
@@ -23,11 +24,11 @@ struct StandardPane: View {
                 } label: {
                     HStack {
                         Label(
-                            model.devices.mode == .bluetooth ? "Bluetooth" : "Set up Bluetooth",
+                            model.devices.mode == .bluetooth ? "Bluetooth" : "Set Up Bluetooth",
                             systemImage: "keyboard")
                         Spacer()
                         if model.devices.mode == .bluetooth {
-                            Text(profile.arrivalOnly ? "On arrival" : "Two computers")
+                            Text(profile.arrivalOnly ? "On Arrival" : "Two Computers")
                                 .foregroundStyle(.secondary)
                         }
                         Image(systemName: "chevron.right")
@@ -41,35 +42,81 @@ struct StandardPane: View {
                 HStack {
                     Button("Cancel") { model.tested = nil }
                     Spacer()
-                    Button("Save inputs") { model.confirmTest() }.buttonStyle(
+                    Button("Save Inputs") { model.confirmTest() }.buttonStyle(
                         PanelButton(selected: true, padded: true))
                 }
             } else {
-                Text("This Mac  ·  " + StandardInput.label(input.current)).font(.headline)
-                Text(
-                    "Use full screen. USB-C may appear as DP."
-                )
-                Picker("Other input", selection: $target) {
-                    Text("Choose…").tag(0)
-                    ForEach(input.ports.filter { $0 != input.current }, id: \.self) { value in
-                        Text(StandardInput.label(value)).tag(value)
+                setup
+            }
+        }.font(.system(size: 13)).disabled(model.busy)
+    }
+
+    private var setup: some View {
+        let canTest = input.ports.contains(target) && target != input.current
+        let detail = Color(white: scheme == .dark ? 0.84 : 0.29)
+        return VStack(spacing: 14) {
+            VStack(spacing: 0) {
+                HStack {
+                    rowTitle("This Mac", "laptopcomputer")
+                    Spacer()
+                    Text(StandardInput.label(input.current))
+                        .foregroundStyle(detail)
+                        .help("USB-C can appear as DisplayPort.")
+                }.frame(height: 43)
+                Divider()
+                HStack {
+                    rowTitle("Other Input", "display")
+                    Spacer()
+                    Picker("Other Input", selection: $target) {
+                        Text("Choose…").tag(0)
+                        ForEach(input.ports.filter { $0 != input.current }, id: \.self) { value in
+                            Text(StandardInput.label(value)).tag(value)
+                        }
                     }
+                    .labelsHidden().pickerStyle(.menu).controlSize(.regular)
+                    .fixedSize()
+                }.frame(height: 43)
+            }
+            .padding(.horizontal, 12)
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: PanelButton.radius))
+            Toggle(isOn: $arrival) {
+                HStack {
+                    Text("Arrival Mode").fontWeight(.medium)
+                    Spacer()
+                    Text("3+ Computers").foregroundStyle(detail).font(.system(size: 12))
                 }
-                Toggle("Arrival mode (3+ computers)", isOn: $arrival)
-                    .help(
-                        "Run Conflux on each computer. Each one selects its input when both devices arrive.")
-                Text(
-                    "The test switches away and back. If needed, return via the monitor’s Input menu."
-                )
-                .foregroundStyle(.secondary)
-                Button("Test both inputs") {
+            }
+            .toggleStyle(.switch)
+            .help("Each computer selects its own input when both devices arrive.")
+            .padding(.horizontal, 4)
+            VStack(spacing: 10) {
+                Text(canTest
+                    ? "The test switches away and back. If needed, return via the monitor’s Input menu."
+                    : "Show this Mac full screen, then choose the other computer’s input.")
+                    .foregroundStyle(detail).multilineTextAlignment(.center)
+                    .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 34)
+                Button {
                     if let route = try? input.profile(other: target, arrivalOnly: arrival) {
                         model.runStandard(trial: route)
                     }
-                }.buttonStyle(PanelButton(selected: true, padded: true)).disabled(
-                    target == 0 || target == input.current)
+                } label: {
+                    Text("Test Both Inputs").fontWeight(.semibold)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(PanelButton(selected: canTest, tile: true))
+                .disabled(!canTest)
+                .opacity(canTest ? 1 : 0.6)
             }
-        }.font(.system(size: 13)).disabled(model.busy)
+        }
+    }
+
+    private func rowTitle(_ title: String, _ symbol: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).frame(width: 20).foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
+            Text(title).fontWeight(.medium)
+        }
     }
 
     private func port(_ title: String, _ value: Int, _ source: InputSourceManager) -> some View {

@@ -3,6 +3,12 @@ import XCTest
 @testable import ConfluxKit
 
 final class StandardTests: XCTestCase {
+    func testPortNamesKeepUnknownInputsDistinct() {
+        XCTAssertEqual(StandardInput.label(0x0f), "DisplayPort 1")
+        XCTAssertEqual(StandardInput.label(0x11), "HDMI 1")
+        XCTAssertEqual(StandardInput.label(0x1b), "Input 0x1B")
+    }
+
     func testMCCSRequiresRealSelectorList() throws {
         let caps = "(prot(monitor)model(Monitor 60(FF))vcp(10 12 60(0f 11 12) D6(01 04)))"
         XCTAssertEqual(try StandardInput.selectors(caps), [15, 17, 18])
