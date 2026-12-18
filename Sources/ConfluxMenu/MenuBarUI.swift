@@ -32,6 +32,7 @@ struct ConfluxMenu: App {
     var body: some Scene {
         MenuBarExtra {
             MenuBarUI(model: model, keys: model.keys)
+                .background(MenuPanelAnchor())
         } label: {
             Group {
                 if model.devices.window != nil {
