@@ -1,4 +1,4 @@
-// The Linux receiver is a TLS client. This protocol has no keyboard, clipboard,
+// The pointer receiver is a TLS client. This protocol has no keyboard, clipboard,
 // file or command channel. One in-memory identity per invocation.
 package main
 
@@ -34,12 +34,20 @@ func newIdentity() (tls.Certificate, string, error) {
 }
 
 func makeIdentity(lifetime time.Duration) (tls.Certificate, string, error) {
+	return makeTLSIdentity(lifetime, x509.ExtKeyUsageClientAuth)
+}
+
+func makeHostIdentity(lifetime time.Duration) (tls.Certificate, string, error) {
+	return makeTLSIdentity(lifetime, x509.ExtKeyUsageServerAuth)
+}
+
+func makeTLSIdentity(lifetime time.Duration, usage x509.ExtKeyUsage) (tls.Certificate, string, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return tls.Certificate{}, "", err
 	}
 	now := time.Now()
-	cert := &x509.Certificate{SerialNumber: big.NewInt(now.UnixNano()), NotBefore: now.Add(-time.Minute), NotAfter: now.Add(lifetime), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}
+	cert := &x509.Certificate{SerialNumber: big.NewInt(now.UnixNano()), NotBefore: now.Add(-time.Minute), NotAfter: now.Add(lifetime), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{usage}}
 	der, err := x509.CreateCertificate(rand.Reader, cert, cert, &key.PublicKey, key)
 	if err != nil {
 		return tls.Certificate{}, "", err
@@ -50,7 +58,7 @@ func makeIdentity(lifetime time.Duration) (tls.Certificate, string, error) {
 func pinnedTLS(pin string, identity tls.Certificate) (*tls.Config, error) {
 	digest, err := hex.DecodeString(strings.NewReplacer(":", "", " ", "", "\n", "", "\r", "").Replace(pin))
 	if err != nil || len(digest) != sha256.Size {
-		return nil, errors.New("check all 64 digits of the Mac fingerprint")
+		return nil, errors.New("check all 64 digits of the peer fingerprint")
 	}
 	return &tls.Config{
 		MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{identity},
@@ -62,7 +70,7 @@ func pinnedTLS(pin string, identity tls.Certificate) (*tls.Config, error) {
 					return nil
 				}
 			}
-			return errors.New("Mac fingerprint mismatch")
+			return errors.New("peer fingerprint mismatch")
 		},
 	}, nil
 }
@@ -114,15 +122,17 @@ var errPointerFrame = errors.New("unexpected pointer message")
 
 const pointerHello = "Synergy\x00\x01\x00\x06"
 
+var pointerExchange = [][2]string{
+	{pointerHello, pointerHello + "\x00\x00\x00\x10ConfluxPointer/1"},
+	{"QINF", "DINF\x00\x00\x00\x00\x07\x80\x04\x38\x00\x00\x00\x00\x00\x00"},
+	{"CIAK", ""}, {"CROP", ""}, {"DSOP\x00\x00\x00\x02CLPS\x00\x00\x00\x00", ""},
+}
+
 func pointerHandshake(c net.Conn) error {
 	if err := c.SetReadDeadline(time.Now().Add(6 * time.Second)); err != nil {
 		return err
 	}
-	for _, exchange := range [][2]string{
-		{pointerHello, pointerHello + "\x00\x00\x00\x10ConfluxPointer/1"},
-		{"QINF", "DINF\x00\x00\x00\x00\x07\x80\x04\x38\x00\x00\x00\x00\x00\x00"},
-		{"CIAK", ""}, {"CROP", ""}, {"DSOP\x00\x00\x00\x02CLPS\x00\x00\x00\x00", ""},
-	} {
+	for _, exchange := range pointerExchange {
 		b, err := readFrame(c)
 		if err != nil {
 			return err

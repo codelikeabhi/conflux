@@ -397,6 +397,15 @@ func menu(hw hardware) {
 			return
 		}
 	}
+	if (len(args) == 1 || (len(args) == 2 && args[1] == "--switch")) && args[0] == "send-pointer" {
+		if sender, ok := hw.(pointerSource); ok {
+			if err := sendPointer(sender, hw, len(args) == 2); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			return
+		}
+	}
 	if len(args) > 0 && args[0] == "receive-pointer" {
 		if receiver, ok := hw.(interface{ receivePointer([]string) error }); ok {
 			if err := receiver.receivePointer(os.Args[2:]); err != nil {
@@ -409,8 +418,9 @@ func menu(hw hardware) {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "help") {
 		fmt.Println(usage)
 		if _, ok := hw.(interface{ receivePointer([]string) error }); ok {
-			fmt.Println("conflux-switch clipboard [pair HOST | address HOST | status | pause | resume | forget]   Sync text with Mac")
-			fmt.Println("conflux-switch receive-pointer   Link a Mac mouse for a Linux desktop session")
+			fmt.Println("conflux-switch clipboard [host | pair HOST | temporary [HOST] | address HOST | status | pause | resume | forget]")
+			fmt.Println("conflux-switch send-pointer [--switch]  Share the mouse, optionally follow a verified route")
+			fmt.Println("conflux-switch receive-pointer   Receive the other computer’s pointer")
 		}
 		return
 	}

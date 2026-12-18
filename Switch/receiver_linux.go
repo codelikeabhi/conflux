@@ -226,15 +226,15 @@ func (platform) receivePointer(args []string) error {
 	}
 	fmt.Println("Linux SHA-256 fingerprint for this session")
 	fmt.Println(fingerprint)
-	fmt.Println("Enter this fingerprint in Conflux on the Mac. Verify both fingerprints on your own devices.")
-	host, err := prompt("Mac name or IP address (without port)")
+	fmt.Println("Enter this fingerprint in Conflux on the sender. Verify both fingerprints on your own devices.")
+	host, err := prompt("Sender name or IP address (without port)")
 	if err != nil {
 		return err
 	}
 	if host == "" {
 		return errors.New("canceled")
 	}
-	pin, err := prompt("Mac SHA-256 fingerprint (64 hex digits)")
+	pin, err := prompt("Sender SHA-256 fingerprint (64 hex digits)")
 	if err != nil {
 		return err
 	}
@@ -254,7 +254,7 @@ func (platform) receivePointer(args []string) error {
 		return fmt.Errorf("XDG Remote Desktop portal: %w", err)
 	}
 	defer closeSession()
-	fmt.Println("Connecting to the Mac…")
+	fmt.Println("Connecting to the sender…")
 	err = receiveLinked(pointer.ctx, host, pin, identity, pointer)
 	if ctx.Err() != nil {
 		return nil
