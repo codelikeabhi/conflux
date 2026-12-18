@@ -13,7 +13,8 @@
   <a href="#installation"><strong>Get Started</strong></a> ·
   <a href="#compare-apps">Compare Apps</a> ·
   <a href="Docs/Mac.md">Mac Guide</a> ·
-  <a href="Docs/Setup.md">Linux &amp; Windows Guide</a>
+  <a href="Docs/Setup.md">Linux &amp; Windows Guide</a> ·
+  <a href="#help-improve-conflux">Contribute</a>
 </p>
 
 ![A Mac on USB-C and a second laptop on HDMI share an ultrawide monitor, keyboard and mouse](Docs/Previews/desk.svg)
@@ -123,6 +124,18 @@ For terminal access, start with `conflux-switch scan` on Linux, `.\conflux-switc
 | **Windows · x64 and ARM64** | Cross-compiled. Physical testing is pending. |
 
 The standard profile requires an advertised input list and reliable [DDC/CI input readings](https://www.ddcutil.com/command_capabilities/) on VCP `0x60`. The LG 34U640B returned identical readings with both pictures visible. Its Mac profile shows **Last Request** after a successful command. [See the LG readings](Docs/Mac.md#switch-computers).
+
+## Help Improve Conflux
+
+Start by [searching existing issues](https://github.com/codelikeabhi/conflux/issues?q=is%3Aissue). If someone has reported the same problem, add your setup and observations to that thread.
+
+| How to Help | What to Share |
+|---|---|
+| [**Report a Bug**](https://github.com/codelikeabhi/conflux/issues/new?title=%5BBug%5D%20&body=Conflux%20version%20and%20OS%3A%0ASetup%20and%20switching%20mode%3A%0ASteps%20to%20reproduce%3A%0AExpected%20result%3A%0AActual%20result%3A) | Include your Conflux and OS versions, steps to reproduce, and expected and actual results. For switching issues, list the monitor, ports, dock and which picture appeared. |
+| [**Suggest an Improvement**](https://github.com/codelikeabhi/conflux/issues/new?title=%5BImprovement%5D%20&body=What%20I%20want%20to%20do%3A%0AWhat%20gets%20in%20the%20way%3A%0AHow%20Conflux%20could%20help%3A) | Describe what you’re trying to do, where you get stuck and how you’d like Conflux to behave. |
+| [**Contribute a Change**](https://github.com/codelikeabhi/conflux/fork) | Fork the repository, make a focused change on a branch and open a pull request against `main`. For code changes, [run the relevant tests](#build-from-source) and share which platforms you tested. |
+
+You can also help by improving the guides or sharing results from your hardware. Before posting, remove serial numbers, Bluetooth addresses, pairing codes and other private details from logs and screenshots.
 
 ## Build From Source
 
