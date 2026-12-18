@@ -7,6 +7,7 @@ struct WorkspaceState {
     var tested: StandardProfile?
     var reportInput: StandardInput?
     var issue: String?
+    var lastRecovery: String?
     var generation = 0
     var profiles: [StandardProfile] { desk.profiles }
     var ready: Bool { issue == nil && desk.matches(inputs) }
@@ -21,6 +22,7 @@ struct WorkspaceState {
         inputs = []
         tested = nil
         issue = nil
+        lastRecovery = nil
     }
 
     mutating func reset() {
@@ -95,18 +97,23 @@ extension MenuModel {
         case .other: returning = false
         case .work: returning = desk.workIsLocal
         case .personal: returning = !desk.workIsLocal
-        case .mixed: windows.cancel(); returning = nil
+        case .mixed:
+            windows.cancel()
+            returning = nil
         }
         performStandard("Switching inputs…", returning: returning) { check in
             try desk.apply(preset, canContinue: check)
         }
     }
 
-    func returnScreen(_ route: StandardProfile) {
-        guard workspace.profiles.contains(route) else { return }
+    func returnScreen(_ route: StandardProfile, handBack: Bool = false) {
+        let desk = workspace.desk
+        guard standard, !busy, !sleeping, let index = desk.profiles.firstIndex(of: route) else { return }
         windows.cancel()
-        performStandard("Returning display…", recovering: route) {
-            [try route.select(local: true, canContinue: $0)]
+        queuedSource = nil
+        workspace.lastRecovery = nil
+        performStandard(handBack ? "Handing display back…" : "Returning display…", recovering: route) {
+            [try desk.recover(display: index + 1, handBack: handBack, canContinue: $0)]
         }
     }
 
@@ -154,10 +161,16 @@ extension MenuModel {
                         if let trial {
                             self.workspace.tested = trial
                             self.compatibilityOutcome = .unconfirmed
-                        } else if self.workspace.issue != nil {
-                            self.workspace.issue = "Display returned. Refresh to check all displays."
+                        } else if let screen = screens.first, let recovering,
+                            let index = self.workspace.profiles.firstIndex(of: recovering)
+                        {
+                            let note =
+                                "Display \(index + 1) reports \(StandardInput.label(screen.current)). Check the picture."
+                            self.workspace.lastRecovery = note
+                            if self.workspace.issue != nil { self.workspace.issue = note }
                         }
                     } else {
+                        self.workspace.lastRecovery = nil
                         try self.workspace.refresh(screens)
                         if self.workspace.ready {
                             self.compatibilityOutcome = .confirmed
@@ -171,8 +184,9 @@ extension MenuModel {
                         self.compatibilityOutcome =
                             error is StandardReturnFailure ? .returnFailed : .inconclusive
                     }
-                    if self.workspace.profiles.count > 1, trial == nil {
+                    if !self.workspace.profiles.isEmpty, trial == nil {
                         if let recovering {
+                            self.workspace.lastRecovery = error.localizedDescription
                             self.workspace.inputs.removeAll { $0.id == recovering.id }
                         } else {
                             self.workspace.inputs = (error as? WorkspaceFailure)?.completed ?? []
@@ -189,7 +203,9 @@ extension MenuModel {
                     self.devices.displayReady(success: self.standardReady)
                 }
                 self.keys.configure(self.availableShortcuts)
-                if let next = self.queuedSource {
+                if recovering != nil || self.workspace.issue != nil || self.error != nil {
+                    self.queuedSource = nil
+                } else if let next = self.queuedSource {
                     self.queuedSource = nil
                     self.runStandard(next)
                 }

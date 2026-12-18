@@ -134,9 +134,9 @@ public enum Monitor {
         }
     }
 
-    public static func status() throws -> MonitorState {
+    public static func status(allowPairing: Bool = true) throws -> MonitorState {
         try exclusive {
-            let c = try DDCController(allowPairing: true)
+            let c = try DDCController(allowPairing: allowPairing)
             let mode = try? DisplayModeManager.detect(on: c)
             let b = Transaction.level(try? c.get(0x10))
             let k = Transaction.level(try? c.get(0x12))

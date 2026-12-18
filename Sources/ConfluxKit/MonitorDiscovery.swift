@@ -24,6 +24,17 @@ final class MonitorDiscovery {
     private let transmit: Transfer
     let standardID: Data?
     let modelName: String
+    let productCode: String?
+
+    // Public manufacturer + product only. Never include the EDID serial.
+    static func productCode(_ bytes: [UInt8]) -> String? {
+        guard validEDID(bytes) else { return nil }
+        let vendor = Int(bytes[8]) << 8 | Int(bytes[9])
+        let letters = [10, 5, 0].map { UInt8((vendor >> $0) & 31) }
+        guard vendor < 0x8000, letters.allSatisfy({ (1...26).contains($0) }) else { return nil }
+        return String(decoding: letters.map { $0 + 64 }, as: UTF8.self)
+            + String(format: "%02X%02X", bytes[11], bytes[10])
+    }
 
     // Only the display-name descriptor (FC), never the serial descriptor (FF).
     static func modelName(_ bytes: [UInt8]) -> String {
@@ -80,6 +91,7 @@ final class MonitorDiscovery {
         transmit = candidate.transmit
         standardID = id
         modelName = Self.modelName(candidate.bytes)
+        productCode = Self.productCode(candidate.bytes)
     }
 
     private static func scan() throws -> (external: Bool, screens: [Candidate]) {

@@ -27,9 +27,10 @@ Results apply to the tested connection. Reports from new desks should include su
 
 | Monitor | Controller and Path | Other Input | Observed Result |
 |---|---|---|---|
-| [LG 34U640B](Mac.md#lg-34u640b) | Apple Silicon Mac, direct USB-C | HDMI 1, Arch Linux | Visually confirmed both directions with the dedicated profile, including the 1.6 CLI round trip. Bluetooth Follow worked with a Kreo Swarm and Amkette XS Flow. Standard input readings stayed stale. |
+| [LG 34U640B](Mac.md#lg-34u640b) | Apple Silicon Mac, direct USB-C | HDMI 1, Arch Linux | Visually confirmed both directions with the dedicated profile, including the 1.6 CLI round trip. Bluetooth Follow worked with a Kreo Swarm and Amkette XS Flow. Standard input readings stayed stale. Product code `GSM787E`. |
+| LG 34U640B | Arch Linux, HDMI 1 in PBP 50/50 | USB-C, Mac | Read only. Product code `GSM787C`, first advertised timing 1720 × 1440. Capabilities listed 11, 12, 0F and 10 in hex. VCP 60 returned 0F (DP 1) on the HDMI link. Neither direction was attempted from Linux. |
 
-This dedicated profile uses separate controls. Its **Last Request** is command history. It cannot detect which picture is visible. Choose the actual result under **What You Saw** when copying a report.
+The dedicated Mac profile uses separate controls. Its **Last Request** is command history. It cannot detect which picture is visible. Choose the actual result under **What You Saw** when copying a report.
 
 ## Preview Test Coverage
 

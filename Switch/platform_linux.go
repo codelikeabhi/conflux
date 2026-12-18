@@ -33,11 +33,41 @@ type connector struct {
 
 var drmRoot = "/sys/class/drm"
 
+// eDP, LVDS and DSI panels can have a real EDID and I²C bus even
+// though they are built into the laptop. Do not send DDC to those panels.
+func externalConnector(dir string) bool {
+	_, kind, ok := strings.Cut(filepath.Base(dir), "-")
+	if !ok {
+		return false
+	}
+	for _, prefix := range []string{"eDP-", "LVDS-", "DSI-", "Virtual-", "Writeback-"} {
+		if strings.HasPrefix(kind, prefix) {
+			return false
+		}
+	}
+	return true
+}
+
+// On the tested HDMI path the split EDID advertised 1720x1440 first
+// and reported DP 1 over HDMI. Withhold this path unless the full-size
+// timing returns. A full-size timing still requires a visual setup test.
+func splitLG(dir string, edid []byte) bool {
+	if productCode(edid) != "GSM787C" {
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "modes"))
+	first, _, _ := strings.Cut(string(b), "\n")
+	return err != nil || strings.TrimSpace(first) != "3440x1440"
+}
+
 func connectors() []connector {
 	var out []connector
 	paths, _ := filepath.Glob(filepath.Join(drmRoot, "card*-*/edid"))
 	for _, path := range paths {
 		dir := filepath.Dir(path)
+		if !externalConnector(dir) {
+			continue
+		}
 		b, err := os.ReadFile(path)
 		if err != nil || len(b) < 128 || !bytes.Equal(b[:8], []byte{0, 255, 255, 255, 255, 255, 255, 0}) {
 			continue
@@ -46,7 +76,7 @@ func connectors() []connector {
 		for _, x := range b[:128] {
 			sum += x
 		}
-		if sum != 0 {
+		if sum != 0 || splitLG(dir, b) {
 			continue
 		}
 		ddc, err := filepath.EvalSymlinks(filepath.Join(dir, "ddc"))
@@ -106,7 +136,7 @@ func (platform) read(id string) (Reading, error) {
 		return Reading{}, err
 	}
 	n, err := parseVCP(value)
-	return Reading{caps, n}, err
+	return Reading{ddcutilCapabilities(caps), n}, err
 }
 func (platform) set(id string, from, to int) error {
 	bus, err := busFor(id)

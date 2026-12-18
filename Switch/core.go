@@ -227,18 +227,18 @@ func change(hw hardware, id string, from, to int, wait func(time.Duration)) erro
 		return err
 	}
 	if r.Current != from || from == to || !slices.Contains(ports, to) {
-		return errors.New("input changed or unavailable, switch canceled")
+		return errChanged
 	}
 	if err = hw.set(id, from, to); err != nil {
-		return fmt.Errorf("write unconfirmed: %w", err)
+		return fmt.Errorf("%w: %w", errWrite, err)
 	}
 	wait(5 * time.Second)
 	after, _, err := snapshot(hw, id)
 	if err != nil {
-		return fmt.Errorf("readback failed: %w", err)
+		return fmt.Errorf("%w: %w", errLost, err)
 	}
 	if after.Current != to {
-		return fmt.Errorf("monitor reported %s instead of %s", label(after.Current), label(to))
+		return fmt.Errorf("%w: monitor reported %s instead of %s", errStale, label(after.Current), label(to))
 	}
 	return nil
 }
@@ -252,23 +252,34 @@ func checkRoute(hw hardware, p Profile, to int) (int, error) {
 		return 0, err
 	}
 	if !slices.Contains(ports, p.Home) || (p.Other != 0 && !slices.Contains(ports, p.Other)) {
-		return 0, errors.New("monitor inputs changed, run setup again")
+		return 0, errChanged
 	}
 	if r.Current == to {
 		return to, nil
 	}
 	if p.Other != 0 && r.Current != p.Home && r.Current != p.Other {
-		return 0, errors.New("unmapped input active, leaving it alone")
+		return 0, errUnmapped
 	}
 	return r.Current, nil
 }
 
 func request(hw hardware, p Profile, to int, wait func(time.Duration)) error {
+	_, err := requestResult(hw, p, to, wait)
+	return err
+}
+
+func requestResult(hw hardware, p Profile, to int, wait func(time.Duration)) (string, error) {
 	from, err := checkRoute(hw, p, to)
-	if err != nil || from == to {
-		return err
+	if err == nil && from == to {
+		return resultAlready, nil
 	}
-	return change(hw, p.Screen.ID, from, to, wait)
+	if err == nil {
+		err = change(hw, p.Screen.ID, from, to, wait)
+	}
+	if err != nil {
+		return switchFailure(err), err
+	}
+	return resultConfirmed, nil
 }
 
 type presence uint8

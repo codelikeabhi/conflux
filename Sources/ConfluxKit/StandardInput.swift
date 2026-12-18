@@ -77,7 +77,7 @@ public struct StandardInput: Equatable {
         return ports
     }
 
-    private static func inspect(_ link: MonitorDiscovery, expected: Data? = nil) throws -> Self {
+    static func inspect(_ link: MonitorDiscovery, expected: Data? = nil) throws -> Self {
         guard let id = link.standardID, expected == nil || expected == id else {
             throw MonitorError("The connected monitor changed. Set it up again.")
         }

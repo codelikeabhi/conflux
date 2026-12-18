@@ -26,13 +26,36 @@ func TestLinuxAdapter(t *testing.T) {
 			t.Fatal(err)
 		}
 		edid := make([]byte, 128)
-		copy(edid, []byte{0, 255, 255, 255, 255, 255, 255, 0, 1, 2, 3, 4})
+		copy(edid, []byte{0, 255, 255, 255, 255, 255, 255, 0, 0x1e, 0x6d, 3, 4})
 		for _, x := range edid[:127] {
 			edid[127] -= x
 		}
 		write(name+"/edid", edid)
 	}
 	connector("card0-DP-1")
+	for _, name := range []string{"card0-eDP-1", "card1-LVDS-1", "card1-DSI-1", "card1-Virtual-1", "card1-Writeback-1"} {
+		connector(name)
+	}
+	// The HDMI product ID on this LG differs from the USB-C side.
+	const split = "card0-HDMI-A-1"
+	connector(split)
+	bSplit := make([]byte, 128)
+	copy(bSplit, []byte{0, 255, 255, 255, 255, 255, 255, 0, 0x1e, 0x6d, 0x7c, 0x78})
+	for _, x := range bSplit[:127] {
+		bSplit[127] -= x
+	}
+	write(split+"/edid", bSplit)
+	write(split+"/modes", []byte("1720x1440\n1920x1080\n"))
+	if !splitLG(filepath.Join(root, split), bSplit) {
+		t.Fatal("LG split display not guarded")
+	}
+	codes := platform{}.monitorCodes()
+	if len(codes) != 2 {
+		t.Fatal(codes)
+	}
+	if !strings.Contains(strings.Join(platform{}.diagnosticHints(Profile{}), " "), splitDisplayHint) {
+		t.Fatal("split-screen hint missing")
+	}
 	t.Setenv("PATH", root+":"+os.Getenv("PATH"))
 	t.Setenv("FIXTURE", root)
 	write("bluetoothctl", []byte("#!/bin/sh\necho 'Device AA:BB:CC:DD:EE:FF Wireless Keyboard'\n"))
@@ -41,7 +64,7 @@ func TestLinuxAdapter(t *testing.T) {
 [ "$1 $2" = "--bus 5" ] || exit 2
 shift 2
 case "$*" in
- "capabilities --terse") echo '(prot(monitor)vcp(60(0f 11)))' ;;
+ "capabilities --terse") echo 'Unparsed capabilities string: (prot(monitor)vcp(60(0f 11)))' ;;
  "getvcp 60 --terse") echo "VCP 60 SNC x$(cat "$FIXTURE/current")" ;;
  "--noverify --maxtries 1,3,3 setvcp 60 0x"*) echo "${6#0x}" > "$FIXTURE/current"; echo "$6" >> "$FIXTURE/writes" ;;
  *) exit 3 ;;
@@ -64,6 +87,10 @@ esac
 	b, err := os.ReadFile(filepath.Join(root, "writes"))
 	if err != nil || strings.TrimSpace(string(b)) != "0x11\n0x0f" {
 		t.Fatal(string(b), err)
+	}
+	write(split+"/modes", []byte("3440x1440\n1720x1440\n"))
+	if splitLG(filepath.Join(root, split), bSplit) {
+		t.Fatal("full-width monitor wrongly hidden")
 	}
 	connector("card1-DP-1")
 	if _, err = busFor(p.Screen.ID); err == nil {

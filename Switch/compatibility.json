@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "records": [
+    {
+      "vendor": "LG",
+      "model": "34U640B",
+      "edid": "GSM787E",
+      "controller": "macOS",
+      "controllerInput": "USB-C",
+      "otherInput": "HDMI 1",
+      "connection": "Direct USB-C",
+      "profile": "lg-34u640b",
+      "switchAway": "confirmed",
+      "returnHome": "confirmed",
+      "inputReadback": "stale",
+      "notes": "Apple Silicon Mac to Arch Linux and back. Bluetooth Follow worked with Kreo Swarm and Amkette XS Flow. Use the dedicated Mac profile. Standard input readings stayed unchanged.",
+      "evidence": "Docs/Compatibility.md#hardware-results"
+    },
+    {
+      "vendor": "LG",
+      "model": "34U640B",
+      "edid": "GSM787C",
+      "controller": "Arch Linux",
+      "controllerInput": "HDMI 1",
+      "otherInput": "USB-C",
+      "connection": "HDMI 1 in PBP",
+      "profile": "standard read-only",
+      "switchAway": "unknown",
+      "returnHome": "unknown",
+      "inputReadback": "unknown",
+      "notes": "PBP 50/50 advertised 1720 × 1440 first. VCP 60 reported DP 1 on the HDMI link. No switching attempted. Check Single mode separately.",
+      "evidence": "Docs/Compatibility.md#hardware-results"
+    }
+  ]
+}

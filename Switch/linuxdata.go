@@ -32,3 +32,9 @@ func parseVCP(s string) (int, error) {
 	}
 	return 0, errors.New("unexpected ddcutil input response")
 }
+
+// ddcutil versions differ in whether --terse includes this fixed label.
+// Strip it once and leave actual capability validation to inputs().
+func ddcutilCapabilities(response string) string {
+	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(response), "Unparsed capabilities string: "))
+}

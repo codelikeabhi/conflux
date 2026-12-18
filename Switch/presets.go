@@ -31,10 +31,9 @@ func applyPreset(hw hardware, p Profile, cmd string, wait func(time.Duration)) (
 	default:
 		return errors.New("unknown preset")
 	}
-	routes := []Profile{p}
-	if p.Second != nil {
-		routes = append(routes, p.Second.route())
-	}
+	routes := savedRoutes(p)
+	result := newResult(cmd, len(routes))
+	defer result.save(p)
 	var targets []int
 	for i, route := range routes {
 		target := route.Home
@@ -43,6 +42,7 @@ func applyPreset(hw hardware, p Profile, cmd string, wait func(time.Duration)) (
 		}
 		if len(routes) > 1 {
 			if _, err := checkRoute(hw, route, target); err != nil {
+				result.Screens[i] = switchFailure(err)
 				return fmt.Errorf("screen %d unavailable, no changes made: %w", i+1, err)
 			}
 		}
@@ -51,7 +51,8 @@ func applyPreset(hw hardware, p Profile, cmd string, wait func(time.Duration)) (
 	finish := beginRestoration(p, cmd)
 	defer func() { finish(err) }()
 	for i, route := range routes {
-		if err := request(hw, route, targets[i], wait); err != nil {
+		result.Screens[i], err = requestResult(hw, route, targets[i], wait)
+		if err != nil {
 			return fmt.Errorf("screen %d unconfirmed: %w. Switching stopped. Recover with the monitor's Input menu", i+1, err)
 		}
 		fmt.Printf("Screen %d reports %s\n", i+1, label(targets[i]))

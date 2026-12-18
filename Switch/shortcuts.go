@@ -25,12 +25,24 @@ func bindings(p Profile, keys string) ([]binding, error) {
 	if keys == "" {
 		keys = "12"
 	}
-	if len(keys) != 2 || keys[0] == keys[1] || strings.Trim(keys, "0123456789") != "" {
-		return nil, errors.New("CONFLUX_KEYS requires two different digits, for example 78")
+	maxKeys := 2
+	if p.Other != 0 {
+		maxKeys += len(savedRoutes(p))
+	}
+	if len(keys) < 2 || len(keys) > maxKeys || strings.Trim(keys, "0123456789") != "" {
+		return nil, errors.New("CONFLUX_KEYS needs two digits and optionally one per verified return route")
+	}
+	for i := range keys {
+		if strings.IndexByte(keys, keys[i]) != i {
+			return nil, errors.New("choose different digits for each shortcut")
+		}
 	}
 	result := []binding{{"home", "This Computer", keys[0]}}
 	if p.Other != 0 {
 		result = append(result, binding{"other", "Other Computer", keys[1]})
+	}
+	for i := 2; i < len(keys); i++ {
+		result = append(result, binding{fmt.Sprint("recover", i-1), fmt.Sprint("Return Display ", i-1), keys[i]})
 	}
 	return result, nil
 }
@@ -66,11 +78,16 @@ func service(parent context.Context, hw hardware, p Profile, follow, keys bool, 
 		return errors.New("choose Bluetooth or USB switch setup to enable device following")
 	}
 	var events chan string
+	recovery := map[string]int{}
+	recoveryOnly := false
 	var stopped chan error
 	if keys {
 		controls, err := bindings(p, os.Getenv("CONFLUX_KEYS"))
 		if err != nil {
 			return err
+		}
+		for i := 2; i < len(controls); i++ {
+			recovery[controls[i].id] = i - 1
 		}
 		provider, ok := hw.(shortcutProvider)
 		if !ok {
@@ -98,7 +115,7 @@ func service(parent context.Context, hw hardware, p Profile, follow, keys bool, 
 	var usb usbFollower
 	var last string
 	for {
-		var target int
+		var target, display int
 		var active hardware = hw
 		select {
 		case <-parent.Done():
@@ -106,7 +123,10 @@ func service(parent context.Context, hw hardware, p Profile, follow, keys bool, 
 		case err := <-stopped:
 			return err
 		case id := <-events:
-			target = shortcutInput(p, id)
+			display = recovery[id]
+			if !recoveryOnly {
+				target = shortcutInput(p, id)
+			}
 		case <-next:
 			var status string
 			if len(p.USB) > 0 {
@@ -135,6 +155,24 @@ func service(parent context.Context, hw hardware, p Profile, follow, keys bool, 
 		if parent.Err() != nil {
 			return nil
 		}
+		if display != 0 {
+			// A rescue key is explicit. Pause Follow so it cannot undo a
+			// recovery during device reconnection. Never queue a retry.
+			next = nil
+			err := withDisplay(func() error {
+				saved, err := load()
+				if err != nil || !sameRoutes(p, saved) {
+					return errors.New("the setup changed. Restart shortcuts")
+				}
+				return recoverVerified(hw, saved, display, time.Sleep)
+			})
+			if err != nil {
+				notify("Recovery paused • " + err.Error())
+			} else {
+				notify("Return reported. Check the picture and restart Follow if needed.")
+			}
+			continue
+		}
 		if target == 0 {
 			continue
 		}
@@ -151,7 +189,13 @@ func service(parent context.Context, hw hardware, p Profile, follow, keys bool, 
 		err = applyPreset(active, p, preset, time.Sleep)
 		transaction.Close()
 		if err != nil {
-			return err
+			if len(recovery) == 0 {
+				return err
+			}
+			next = nil
+			recoveryOnly = true
+			notify("Only display recovery shortcuts remain active • " + err.Error())
+			continue
 		}
 
 		notify("Monitor reported " + label(target))
