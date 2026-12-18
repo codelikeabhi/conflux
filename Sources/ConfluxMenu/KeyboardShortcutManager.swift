@@ -4,10 +4,18 @@ import SwiftUI
 
 enum Shortcut: Int, CaseIterable, Identifiable {
     case mac = 1
-    case linux, pbp, closePIP
+    case linux, pbp, closePIP, returnFirst, returnSecond
     var id: Int { rawValue }
-    var title: String { ["USB-C", "HDMI 1", "Toggle PBP", "Close PIP"][rawValue - 1] }
-    var action: Action { [.input(.usbC), .input(.hdmi1), .togglePBP, .closePIP][rawValue - 1] }
+    var title: String { ["USB-C", "HDMI 1", "Toggle PBP", "Close PIP", "Return Display 1", "Return Display 2"][rawValue - 1] }
+    var action: Action? {
+        switch self {
+        case .mac: return .input(.usbC)
+        case .linux: return .input(.hdmi1)
+        case .pbp: return .togglePBP
+        case .closePIP: return .closePIP
+        case .returnFirst, .returnSecond: return nil
+        }
+    }
 }
 
 final class KeyboardShortcutManager: ObservableObject {
@@ -21,7 +29,7 @@ final class KeyboardShortcutManager: ObservableObject {
     @Published var warning: String?
     private var refs: [Shortcut: EventHotKeyRef] = [:]
     private var handler: EventHandlerRef?
-    var invoke: ((Action) -> Void)?
+    var invoke: ((Shortcut) -> Void)?
 
     init() {
         var event = EventTypeSpec(
@@ -39,7 +47,7 @@ final class KeyboardShortcutManager: ObservableObject {
                     let shortcut = Shortcut(rawValue: Int(key.id))
                 else { return OSStatus(eventNotHandledErr) }
                 Unmanaged<KeyboardShortcutManager>.fromOpaque(context).takeUnretainedValue().invoke?(
-                    shortcut.action)
+                    shortcut)
                 return noErr
             }, 1, &event, Unmanaged.passUnretained(self).toOpaque(), &handler)
         guard result == noErr else {
@@ -63,6 +71,7 @@ final class KeyboardShortcutManager: ObservableObject {
             case .mac, .linux: defaultKey = item.rawValue
             case .pbp: defaultKey = 12
             case .closePIP: defaultKey = 15
+            case .returnFirst, .returnSecond: defaultKey = 0
             }
             bind(item, to: saved ?? defaultKey, restoring: true)
         }

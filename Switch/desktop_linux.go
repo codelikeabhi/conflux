@@ -30,7 +30,13 @@ func (platform) show(p panel) (int, error) {
 		if p.title == "Your Desk" && p.items[len(p.items)-1] == "Quit Conflux" {
 			p.items = p.items[:len(p.items)-1]
 		}
-		height := "--height=" + strconv.Itoa(247+min(10, max(3, len(p.items)))*32)
+		// Zenity places the description above the list. Reserve height for
+		// each line so the final option is visible on a typical GTK theme.
+		lines := 0
+		for _, line := range strings.Split(p.details, "\n") {
+			lines += max(1, (len([]rune(line))+53)/54)
+		}
+		height := "--height=" + strconv.Itoa(251+min(lines-1, 5)*21+min(10, max(3, len(p.items)))*33)
 		args = append(args, "--list", height, "--text="+text, "--hide-header", "--column=ID", "--column=Action", "--hide-column=1", "--print-column=1", "--ok-label="+p.accept)
 		switch p.title {
 		case "Your Desk":
@@ -46,7 +52,7 @@ func (platform) show(p panel) (int, error) {
 	case len(p.details) < 200 && !strings.Contains(p.details, "\n"):
 		args = append(args, "--info", "--text="+text, "--ok-label=Done")
 	default:
-		args = append(args, "--text-info", "--height=340", "--ok-label=Done")
+		args = append(args, "--text-info", "--height=426", "--ok-label=Done")
 	}
 	cmd := zenity(args...)
 	if p.accept == "" && (len(p.details) >= 200 || strings.Contains(p.details, "\n")) {

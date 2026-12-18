@@ -51,3 +51,26 @@ struct PanelLink: View {
         }.buttonStyle(PanelButton(tile: true))
     }
 }
+
+struct ToolButton: View {
+    private let name: String
+    private let icon: String
+    private let action: () -> Void
+
+    init(_ name: String, _ icon: String, action: @escaping () -> Void) {
+        self.name = name
+        self.icon = icon
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon).foregroundStyle(Color.accentColor).frame(width: 19)
+                Text(name).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.9)
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }.buttonStyle(PanelButton(tile: true))
+    }
+}

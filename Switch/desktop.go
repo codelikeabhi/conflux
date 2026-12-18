@@ -197,12 +197,16 @@ func desktop(hw hardware, view graphical) error {
 		return info("Conflux Is Busy", "Check the system tray for Conflux. Close any other active session before starting setup.")
 	}
 	defer lock.Close()
+	if _, ok := hw.(interface{ clipboardUI() error }); ok {
+		stopUpdates := startUpdateScheduler()
+		defer stopUpdates()
+	}
 	var a desktopAgent
 	defer a.pause()
 	for {
 		p, loadErr := load()
 		active, status := a.state()
-		intro := "Choose how to set up your desk."
+		intro := "Choose a tool or set up your monitor."
 		if loadErr == nil {
 			intro = clean(p.Screen.Name) + "  •  " + label(p.Home)
 			if p.Second != nil {
@@ -221,7 +225,7 @@ func desktop(hw hardware, view graphical) error {
 		actions := desktopActions(p, active)
 		clipboard, hasClipboard := hw.(interface{ clipboardUI() error })
 		if hasClipboard {
-			actions = append([]trayAction{{"Clipboard Sync", "clipboard"}}, actions...)
+			actions = append([]trayAction{{"Clipboard Sync", "clipboard"}, {"Send or Receive…", "transfer"}, {"Tools…", "tools"}}, actions...)
 		}
 		selected, err := chooseAction(view, "Your Desk", intro, "Open", actions)
 		if errors.Is(err, canceled) {
@@ -244,6 +248,10 @@ func desktop(hw hardware, view graphical) error {
 		}
 		cmd := selected.command
 		switch cmd {
+		case "transfer":
+			err = transferUI(view)
+		case "tools":
+			err = deskTools(hw, p, view)
 		case "restore":
 			if !restoreEnabled() {
 				_, err = view.show(panel{"Restore Windows", "Save window positions on this computer when switching away. Restore eligible windows on return. Positions expire after eight hours.", nil, "Enable"})

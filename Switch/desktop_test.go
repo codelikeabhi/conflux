@@ -148,3 +148,24 @@ func TestDesktopBackDoesNotEditSetup(t *testing.T) {
 		t.Fatal("fast operation triggered a popup")
 	}
 }
+
+func TestToolsConsentAndCatalogSelection(t *testing.T) {
+	localDesktop(t)
+	p := pair()
+	if err := save(p); err != nil {
+		t.Fatal(err)
+	}
+	for _, steps := range [][]string{
+		{"Monitor Database", "LG 34U640B • Arch Linux", "Monitor Database"},
+		{"Recover Displays", "Continue", "Hand Back Display 1", "cancel"},
+		{"Recover Displays", "Continue", "Display 2", "cancel"},
+		{"Software Updates", "Update Status", "Software Updates"},
+	} {
+		h := fakeRecovery()
+		ui := &scriptedPanel{t, steps}
+		err := deskTools(h, p, ui)
+		if (steps[len(steps)-1] == "cancel") != errors.Is(err, canceled) || len(h.writes)+len(h.second.writes) != 0 || len(ui.steps) != 0 {
+			t.Fatal(steps, err)
+		}
+	}
+}

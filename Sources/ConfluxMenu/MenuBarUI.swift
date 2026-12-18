@@ -85,6 +85,7 @@ final class MenuModel: ObservableObject {
     private func clipboardAvailability(_ key: String, blocked: Bool) {
         if blocked {
             clipboardBlocks.insert(key)
+            slots.stop()
             if devices.receiver.running { devices.receiver.stop("Session ended.") }
             pairing.cancel()
             clipboard.suspend()
@@ -94,6 +95,8 @@ final class MenuModel: ObservableObject {
         }
     }
     private var clipboardChanges: AnyCancellable?
+    let updates = UpdateController()
+    let slots = SlotController()
     let devices = DeviceManager()
     private var deviceChanges: AnyCancellable?
     var queuedSource: InputSourceManager?
@@ -107,7 +110,16 @@ final class MenuModel: ObservableObject {
     init() {
         Self.active = self
         clipboardChanges = clipboard.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
-        keys.invoke = { [weak self] action in self?.invoke(action) }
+        keys.invoke = { [weak self] key in
+            guard let self, self.availableShortcuts.contains(key) else { return }
+            if let action = key.action {
+                self.invoke(action)
+            } else if self.devices.window == nil {
+                let index = key == .returnFirst ? 0 : 1
+                guard self.workspace.profiles.indices.contains(index) else { return }
+                self.returnScreen(self.workspace.profiles[index])
+            }
+        }
         deviceChanges = devices.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         devices.activeMode = { [weak self] in self?.snapshot?.mode }
         devices.monitorBusy = { [weak self] in self?.busy == true }
@@ -137,9 +149,14 @@ final class MenuModel: ObservableObject {
     }
 
     var availableShortcuts: [Shortcut] {
-        guard standard else { return Shortcut.allCases }
-        guard let profile else { return [] }
-        return profile.arrivalOnly ? [.mac] : [.mac, .linux]
+        guard standard else { return [.mac, .linux, .pbp, .closePIP] }
+        // Keep individual rescue keys available when one screen disappears.
+        var keys: [Shortcut] = []
+        if let profile { keys = profile.arrivalOnly ? [.mac] : [.mac, .linux] }
+        for (route, key) in zip(workspace.profiles, [Shortcut.returnFirst, .returnSecond]) {
+            if !route.arrivalOnly { keys.append(key) }
+        }
+        return keys
     }
 
     func start() {
@@ -165,6 +182,7 @@ final class MenuModel: ObservableObject {
             FileHandle.standardOutput.write(Data("Conflux Launch at Login: \(result)\n".utf8))
         }
         keys.configure(availableShortcuts)
+        updates.schedule()
         devices.restart()
         clipboard.wake()
         let distributed = DistributedNotificationCenter.default()
@@ -345,12 +363,17 @@ struct MenuBarUI: View {
         case compatibility = "Compatibility"
         case windows = "Restore Windows"
         case clipboard = "Clipboard Sync"
+        case transfer = "Send & Receive"
+        case desk = "Desk Diagnostics"
+        case slots = "Switch Pair"
+        case updates = "Software Updates"
+        case tips = "Monitor Help & Setup"
 
-        var nested: Bool { self == .windows || self == .compatibility }
+        var nested: Bool { [.windows, .compatibility, .transfer, .desk, .slots, .updates, .tips].contains(self) }
         var subtitle: String {
             switch self {
             case .clipboard: return "Conflux  ·  Plain Text"
-            case .windows, .compatibility: return "Conflux  ·  Help & Settings"
+            case .windows, .compatibility, .transfer, .desk, .slots, .updates, .tips: return "Conflux  ·  Help & Settings"
             default: return "Conflux"
             }
         }
@@ -480,10 +503,17 @@ struct MenuBarUI: View {
         switch pane {
         case .shortcuts: shortcutList
         case .clipboard:
-            ClipboardPane(sync: model.clipboard, pairing: model.pairing, host: model.devices.host)
+            ClipboardPane(sync: model.clipboard, pairing: model.pairing, host: model.devices.host) {
+                model.pane = .transfer
+            }
         case .devices:
             DevicesPane(devices: model.devices, busy: model.busy, mode: mode, standard: model.standard)
         case .help: help
+        case .tips: monitorTips
+        case .transfer: TransferPane().padding(.vertical, 12)
+        case .desk: DeskPane(model: model).padding(.vertical, 12)
+        case .updates: UpdatesPane(updates: model.updates)
+        case .slots: SlotPane(controller: model.slots).padding(.vertical, 12)
         case .windows:
             WindowRestorationPane(windows: model.windows)
         case .compatibility:
@@ -706,7 +736,8 @@ struct MenuBarUI: View {
             PanelRows {
                 ForEach(model.availableShortcuts) { item in
                     HStack {
-                        Text(model.standard ? (item == .mac ? "This Mac" : "Other Computer") : item.title)
+                        Text(model.standard && item == .mac ? "This Mac" :
+                             model.standard && item == .linux ? "Other Computer" : item.title)
                         Spacer()
                         Text("⌃⌥⌘").foregroundStyle(detailColor)
                         let current = keys.selected[item] ?? 0
@@ -728,36 +759,46 @@ struct MenuBarUI: View {
     }
 
     private var help: some View {
+        VStack(spacing: 12) {
+            LaunchAtLoginToggle().padding(.horizontal, 5).frame(height: 26)
+            LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 8) {
+                ToolButton("Send & Receive", "arrow.left.arrow.right") { model.pane = .transfer }
+                ToolButton("Switch Pair", "keyboard") { model.pane = .slots }
+                ToolButton("Desk Diagnostics", "stethoscope") { model.pane = .desk }
+                ToolButton("Compatibility", "checklist") { model.pane = .compatibility }
+                ToolButton("Restore Windows", "macwindow.on.rectangle") { model.pane = .windows }
+                UpdateLink(model: model, updates: model.updates)
+            }
+            PanelLink(name: "Monitor Help & Setup", icon: "display") { model.pane = .tips }
+        }
+        .font(.system(size: 13))
+    }
+
+    private var monitorTips: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                LaunchAtLoginToggle().padding(.horizontal, 5).frame(height: 26)
-                PanelLink(name: "Restore Windows", icon: "macwindow.on.rectangle") { model.pane = .windows }
-                PanelLink(name: "Check Compatibility", icon: "checklist") { model.pane = .compatibility }
-                Divider()
-                VStack(alignment: .leading, spacing: 7) {
-                    if model.standard {
-                        topic(.recovery, "Return to This Mac", "Select this Mac’s input on the monitor. USB-C may appear as DisplayPort.")
-                        topic(.missing, "Missing Inputs?", "Enable DDC/CI and use full screen.")
-                        HStack {
-                            if !model.workspace.profiles.isEmpty {
-                                Button("Reset Inputs") { changeProfile(true) }
-                            }
-                            Button("Use LG 34U640B") { changeProfile(false) }
-                        }.disabled(model.busy)
-                    } else {
-                        topic(.recovery, "Return to This Mac", "On the LG, choose Input → USB-C.")
-                        topic(
-                            .timing, "HDMI Resolution",
-                            "HDMI 2.1   3440 × 1440 at 100 Hz\nHDMI 1.4   3440 × 1440 at 50 Hz\nPBP           1720 × 1440 at 60 Hz"
-                        )
-                        topic(
-                            .inset, "Picture in Picture",
-                            "Start PIP on the LG. Use Close PIP in Conflux to return to Single.")
-                        Divider()
-                        Button("Set Up Another Monitor") { changeProfile(true) }.disabled(model.busy)
-                    }
-                }.padding(.horizontal, 4)
-            }.padding(.vertical, 10)
+            VStack(alignment: .leading, spacing: 14) {
+                if model.standard {
+                    topic(.recovery, "Return to This Mac", "Select this Mac’s input on the monitor. USB-C may appear as DisplayPort.")
+                    topic(.missing, "Missing Inputs?", "Enable DDC/CI and use full screen.")
+                    HStack {
+                        if !model.workspace.profiles.isEmpty {
+                            Button("Reset Inputs") { changeProfile(true) }
+                        }
+                        Button("Use LG 34U640B") { changeProfile(false) }
+                    }.disabled(model.busy)
+                } else {
+                    topic(.recovery, "Return to This Mac", "On the LG, choose Input → USB-C.")
+                    topic(
+                        .timing, "HDMI Resolution",
+                        "HDMI 2.1   3440 × 1440 at 100 Hz\nHDMI 1.4   3440 × 1440 at 50 Hz\nPBP           1720 × 1440 at 60 Hz"
+                    )
+                    topic(
+                        .inset, "Picture in Picture",
+                        "Start PIP on the LG. Use Close PIP in Conflux to return to Single.")
+                    Divider()
+                    Button("Set Up Another Monitor") { changeProfile(true) }.disabled(model.busy)
+                }
+            }.padding(.horizontal, 4).padding(.vertical, 16)
         }
         .font(.system(size: 13))
     }

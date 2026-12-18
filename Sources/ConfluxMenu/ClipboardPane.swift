@@ -6,6 +6,7 @@ struct ClipboardPane: View {
     @ObservedObject var sync: ClipboardSync
     @ObservedObject var pairing: ClipboardPairing
     let host: String
+    let transfer: () -> Void
     @State private var temporary = false
     @State private var joining = false
     @State private var address = ""
@@ -50,6 +51,7 @@ struct ClipboardPane: View {
                         pairing.cancel()
                         joining = true
                     }
+                    PanelLink(name: "Send & Receive Once", icon: "arrow.left.arrow.right", action: transfer)
                     if !pairing.error.isEmpty {
                         Text(pairing.error).foregroundStyle(muted).lineLimit(2)
                     } else if !sync.message.isEmpty {
@@ -98,9 +100,10 @@ struct ClipboardPane: View {
         Text(
             editingAddress
                 ? "The paired certificate stays the same."
-                : "Choose \(temporary ? "30 Minutes" : "Automatic") and Host on the other computer. Enter its address here."
+                : "Choose a nearby host or enter its address."
         )
         .fixedSize(horizontal: false, vertical: true)
+        if !editingAddress { NearbyHosts(kind: temporary ? .temporary : .pair, address: $address) }
         addressField
         if !target.isEmpty && !validAddress {
             Text("Use a hostname or IP without a port.").foregroundStyle(muted)
@@ -154,7 +157,7 @@ struct ClipboardPane: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(muted)
-            }.padding(.horizontal, 14).frame(height: 62)
+            }.padding(.horizontal, 14).frame(height: 52)
         }.buttonStyle(PanelButton(tile: true))
     }
 
@@ -287,6 +290,9 @@ struct ClipboardPane: View {
                 }.buttonStyle(PanelButton(tile: true)).accessibilityLabel("Sync Settings").help(
                     "Sync Settings")
             }.padding(.top, 8)
+            if sync.paused {
+                PanelLink(name: "Send & Receive Once", icon: "arrow.left.arrow.right", action: transfer)
+            }
         }
     }
 

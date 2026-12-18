@@ -273,6 +273,9 @@ func acquire(name string) (*os.File, error) {
 	}
 	if err = lockFile(file); err != nil {
 		file.Close()
+		if name == "updates" {
+			return nil, errors.New("another update operation is in progress. Try again shortly")
+		}
 		if name == "tray" {
 			return nil, errors.New("Conflux tray already running")
 		}
@@ -388,6 +391,15 @@ func action(hw hardware, cmd string) error {
 }
 func menu(hw hardware) {
 	args := os.Args[1:]
+	if len(args) > 0 {
+		if handled, err := extraCommand(hw, args); handled {
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			return
+		}
+	}
 	if len(args) > 0 && args[0] == "clipboard" {
 		if client, ok := hw.(interface{ syncClipboard([]string) error }); ok {
 			if err := client.syncClipboard(args[1:]); err != nil {
@@ -417,6 +429,10 @@ func menu(hw hardware) {
 	}
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "help") {
 		fmt.Println(usage)
+		fmt.Println(updateUsage)
+		fmt.Println("conflux-switch slots | diagnostics | compatibility [QUERY] | recover [1 | 2 | all] | handback 1 | 2")
+		fmt.Println("conflux-switch nearby pair | temporary | transfer")
+		fmt.Println("conflux-switch transfer receive [FOLDER] | send HOST FILE | text HOST")
 		if _, ok := hw.(interface{ receivePointer([]string) error }); ok {
 			fmt.Println("conflux-switch clipboard [host | pair HOST | temporary [HOST] | address HOST | status | pause | resume | forget]")
 			fmt.Println("conflux-switch send-pointer [--switch]  Share the mouse, optionally follow a verified route")
