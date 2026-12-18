@@ -1,10 +1,10 @@
 cask "conflux" do
-  version "1.5.0"
-  sha256 "837a9443823f42a90aee0dcc9f3ce0946abbf16b8349e7eef4e9b54b718baf3c"
+  version "1.6.0"
+  sha256 "7e11112e9cb48b705837188a91b861399391a4a4a513fa44c66af0f9cdfa281e"
 
   url "https://github.com/codelikeabhi/conflux/releases/download/v#{version}/Conflux-#{version}-macOS-arm64.zip"
   name "Conflux"
-  desc "Switch monitor inputs with Bluetooth devices or keyboard shortcuts"
+  desc "Switch monitor inputs with Bluetooth, USB or keyboard shortcuts"
   homepage "https://github.com/codelikeabhi/conflux"
 
   depends_on arch: :arm64
@@ -16,6 +16,6 @@ cask "conflux" do
   caveats <<~EOS
     This preview is ad hoc signed and has not been notarized by Apple.
     Open Conflux from Applications. Its controls appear in the menu bar.
-    The conflux command-line tool supports the LG 34U640B profile only.
+    Run conflux --help for compatibility checks and saved workspace commands.
   EOS
 end
