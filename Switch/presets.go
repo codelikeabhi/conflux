@@ -15,7 +15,7 @@ func (q SecondRoute) route() Profile {
 
 // A preset is a choice between already verified routes, never raw input numbers.
 // Check both screens up front, then re-read before every individual write.
-func applyPreset(hw hardware, p Profile, cmd string, wait func(time.Duration)) error {
+func applyPreset(hw hardware, p Profile, cmd string, wait func(time.Duration)) (err error) {
 	if !p.valid() || !p.Verified {
 		return errors.New("verify the monitor setup first")
 	}
@@ -48,6 +48,8 @@ func applyPreset(hw hardware, p Profile, cmd string, wait func(time.Duration)) e
 		}
 		targets = append(targets, target)
 	}
+	finish := beginRestoration(p, cmd)
+	defer func() { finish(err) }()
 	for i, route := range routes {
 		if err := request(hw, route, targets[i], wait); err != nil {
 			return fmt.Errorf("screen %d unconfirmed: %w. Switching stopped. Recover with the monitor's Input menu", i+1, err)

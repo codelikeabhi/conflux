@@ -126,7 +126,15 @@ func backgroundActions(p Profile) []trayAction {
 	if !p.Manual {
 		a = append(a, trayAction{"Follow Devices", "watch"}, trayAction{"Follow Devices + Keyboard Shortcuts", "watch --shortcuts"})
 	}
-	return append(a, trayAction{"Keyboard Shortcuts", "shortcuts"})
+	a = append(a, trayAction{"Keyboard Shortcuts", "shortcuts"})
+	if p.Other != 0 && (restoreAvailable() || restoreEnabled()) {
+		title := "Enable Window Restoration"
+		if restoreEnabled() {
+			title = "Disable Window Restoration"
+		}
+		a = append(a, trayAction{title, "restore"})
+	}
+	return a
 }
 
 func desktopActions(p Profile, active bool) []trayAction {
@@ -236,6 +244,13 @@ func desktop(hw hardware, view graphical) error {
 		}
 		cmd := selected.command
 		switch cmd {
+		case "restore":
+			if !restoreEnabled() {
+				_, err = view.show(panel{"Restore Windows", "Save window positions on this computer when switching away. Restore eligible windows on return. Positions expire after eight hours.", nil, "Enable"})
+			}
+			if err == nil {
+				err = toggleRestoration()
+			}
 		case "clipboard":
 			err = clipboard.clipboardUI()
 		case "quit":
