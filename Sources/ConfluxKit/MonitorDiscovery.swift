@@ -8,6 +8,11 @@ public struct MonitorError: LocalizedError, CustomStringConvertible {
     public init(_ text: String) { description = text }
 }
 
+// Lets first launch offer the standard setup instead of an unrelated LG error.
+public struct StandardDisplayDetected: LocalizedError {
+    public var errorDescription: String? { "Open standard setup to check this display’s inputs." }
+}
+
 // Resolve the private ABI lazily so the menu can report missing OS support.
 final class MonitorDiscovery {
     typealias Service = Unmanaged<CFTypeRef>
@@ -17,7 +22,24 @@ final class MonitorDiscovery {
     private let service: CFTypeRef
     private let receive: Transfer
     private let transmit: Transfer
-    private(set) var standardID: Data?
+    let standardID: Data?
+    let modelName: String
+
+    // Only the display-name descriptor (FC), never the serial descriptor (FF).
+    static func modelName(_ bytes: [UInt8]) -> String {
+        guard validEDID(bytes) else { return "External Display" }
+        for start in stride(from: 54, through: 108, by: 18) {
+            guard bytes[start..<(start + 5)].elementsEqual([0, 0, 0, 0xfc, 0]) else { continue }
+            let name = bytes[(start + 5)..<(start + 18)].prefix { $0 != 10 && $0 != 0 }
+            if name.allSatisfy({ (32...126).contains($0) }),
+                let text = String(bytes: name, encoding: .ascii)?.trimmingCharacters(in: .whitespaces),
+                !text.isEmpty
+            {
+                return text
+            }
+        }
+        return String(format: "Display %02X%02X-%02X%02X", bytes[8], bytes[9], bytes[11], bytes[10])
+    }
 
     static func validEDID(_ edid: [UInt8]) -> Bool {
         edid.count == 128 && edid.prefix(8).elementsEqual([0, 255, 255, 255, 255, 255, 255, 0])
@@ -46,7 +68,21 @@ final class MonitorDiscovery {
         }
     }
 
-    init(allowPairing: Bool = false, standard: Bool = false) throws {
+    private struct Candidate {
+        let service: CFTypeRef
+        let bytes: [UInt8]
+        let receive, transmit: Transfer
+    }
+
+    private init(_ candidate: Candidate, id: Data?) {
+        service = candidate.service
+        receive = candidate.receive
+        transmit = candidate.transmit
+        standardID = id
+        modelName = Self.modelName(candidate.bytes)
+    }
+
+    private static func scan() throws -> (external: Bool, screens: [Candidate]) {
         func symbol<T>(_ name: String, _: T.Type) throws -> T {
             guard let p = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else {
                 throw MonitorError("This macOS build lacks \(name).")
@@ -55,14 +91,13 @@ final class MonitorDiscovery {
         }
         let create = try symbol("IOAVServiceCreateWithService", Create.self)
         let read = try symbol("IOAVServiceReadI2C", Transfer.self)
-        receive = read
-        transmit = try symbol("IOAVServiceWriteI2C", Transfer.self)
+        let write = try symbol("IOAVServiceWriteI2C", Transfer.self)
         var it: io_iterator_t = 0
         guard IOServiceGetMatchingServices(0, IOServiceMatching("DCPAVServiceProxy"), &it) == 0 else {
             throw MonitorError("Display registry unavailable.")
         }
         defer { IOObjectRelease(it) }
-        var match: (service: CFTypeRef, fingerprint: Data)?
+        var screens: [Candidate] = []
         var external = false
         while true {
             let entry = IOIteratorNext(it)
@@ -76,27 +111,48 @@ final class MonitorDiscovery {
             guard let candidate = create(nil, entry)?.takeRetainedValue() else { continue }
             var bytes = [UInt8](repeating: 0, count: 128)
             guard read(candidate, 0x50, 0, &bytes, 128) == 0, Self.validEDID(bytes) else { continue }
-            if standard {
-                guard !bytes[8..<12].elementsEqual([0x1e, 0x6d, 0x7e, 0x78]) else { continue }
-                guard match == nil else {
-                    throw MonitorError("Connect one standard external monitor for setup.")
-                }
-                match = (candidate, Data(SHA256.hash(data: Data(bytes))))
-                continue
-            }
-            guard Self.matches(bytes) else { continue }
-            guard match == nil else { throw MonitorError("Multiple LG 34U640B monitors. Connect only one.") }
-            match = (candidate, Data(SHA256.hash(data: Data(bytes[8..<16]))))
+            screens.append(Candidate(service: candidate, bytes: bytes, receive: read, transmit: write))
         }
-        if standard {
-            guard let match else {
-                throw MonitorError("No standard monitor found. Check DDC/CI and the cable.")
-            }
-            standardID = match.fingerprint
-            service = match.service
-            return
+        return (external, screens)
+    }
+
+    static func standardLinks() throws -> [MonitorDiscovery] {
+        let screens = try scan().screens.filter {
+            !$0.bytes[8..<12].elementsEqual([0x1e, 0x6d, 0x7e, 0x78])
         }
-        guard let match else {
+        guard !screens.isEmpty else {
+            throw MonitorError("No standard monitor found. Check DDC/CI and the cable.")
+        }
+        let identifiers = try standardIdentifiers(screens.map(\.bytes))
+        return zip(screens, identifiers).map { MonitorDiscovery($0, id: $1) }
+    }
+
+    static func standardIdentifiers(_ screens: [[UInt8]]) throws -> [Data] {
+        guard screens.allSatisfy(validEDID) else { throw MonitorError("Unreadable monitor identity.") }
+        let ids = screens.map { Data(SHA256.hash(data: Data($0))) }
+        guard Set(ids).count == ids.count else {
+            throw MonitorError("Displays have identical IDs. Connect only one for setup.")
+        }
+        return ids
+    }
+
+    static func standardLink(id: Data) throws -> MonitorDiscovery {
+        guard let link = try standardLinks().first(where: { $0.standardID == id }) else {
+            throw MonitorError("Monitor disconnected. Use its Input menu to return.")
+        }
+        return link
+    }
+
+    convenience init(allowPairing: Bool = false) throws {
+        let (external, screens) = try Self.scan()
+        let matches = screens.filter { Self.matches($0.bytes) }
+        guard matches.count <= 1 else {
+            throw MonitorError("Multiple LG 34U640B monitors. Connect only one.")
+        }
+        guard let match = matches.first else {
+            if screens.contains(where: { !$0.bytes[8..<12].elementsEqual([0x1e, 0x6d, 0x7e, 0x78]) }) {
+                throw StandardDisplayDetected()
+            }
             throw MonitorError(
                 external
                     ? "Check the LG’s USB-C cable or set up another monitor."
@@ -106,9 +162,10 @@ final class MonitorDiscovery {
             for: .applicationSupportDirectory, in: .userDomainMask,
             appropriateFor: nil, create: false)
         try Self.verify(
-            match.fingerprint, at: support.appendingPathComponent("Conflux/monitor.sha256"),
+            Data(SHA256.hash(data: Data(match.bytes[8..<16]))),
+            at: support.appendingPathComponent("Conflux/monitor.sha256"),
             allowPairing: allowPairing)
-        service = match.service
+        self.init(match, id: nil)
     }
 
     func send(_ bytes: [UInt8], source: UInt8) throws {

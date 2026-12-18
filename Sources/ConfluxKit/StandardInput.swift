@@ -5,10 +5,19 @@ public struct StandardInput: Equatable {
     public let id: Data
     public let ports: [Int]
     public let current: Int
+    public let modelName: String
+
+    init(id: Data, ports: [Int], current: Int, modelName: String = "External Display") {
+        self.id = id
+        self.ports = ports
+        self.current = current
+        self.modelName = modelName
+    }
 
     public static func label(_ code: Int) -> String {
         let names = [
-            1: "VGA 1", 2: "VGA 2", 3: "DVI 1", 4: "DVI 2", 15: "DisplayPort 1", 16: "DisplayPort 2", 17: "HDMI 1",
+            1: "VGA 1", 2: "VGA 2", 3: "DVI 1", 4: "DVI 2", 15: "DisplayPort 1", 16: "DisplayPort 2",
+            17: "HDMI 1",
             18: "HDMI 2",
         ]
         return names[code] ?? String(format: "Input 0x%02X", code)
@@ -76,10 +85,23 @@ public struct StandardInput: Equatable {
         let ports = try selectors(ddc.capabilities())
         let current = try ddc.get(0x60).value
         guard ports.contains(current) else { throw MonitorError("Current input missing from VCP 60 list.") }
-        return Self(id: id, ports: ports, current: current)
+        return Self(id: id, ports: ports, current: current, modelName: link.modelName)
     }
     public static func status() throws -> Self {
-        try Monitor.exclusive { try inspect(MonitorDiscovery(standard: true)) }
+        let screens = try all()
+        guard screens.count == 1 else { throw MonitorError("Choose a display in Conflux.") }
+        return screens[0]
+    }
+
+    static func readAll() throws -> [Self] {
+        try MonitorDiscovery.standardLinks().map { try inspect($0) }.sorted {
+            $0.modelName == $1.modelName
+                ? $0.id.lexicographicallyPrecedes($1.id) : $0.modelName < $1.modelName
+        }
+    }
+
+    public static func all() throws -> [Self] {
+        try Monitor.exclusive { try readAll() }
     }
     public func profile(other: Int, arrivalOnly: Bool) throws -> StandardProfile {
         guard ports.contains(other), other != current else {
@@ -87,10 +109,10 @@ public struct StandardInput: Equatable {
         }
         return StandardProfile(id: id, home: current, other: other, arrivalOnly: arrivalOnly)
     }
-    fileprivate static func change(id: Data, from: Int?, to: Int, allowed: [Int], arrival: Bool = false)
-        throws -> Self
-    {
-        let link = try MonitorDiscovery(standard: true)
+    fileprivate static func change(
+        id: Data, from: Int?, to: Int, allowed: [Int], arrival: Bool = false, canContinue: () -> Bool
+    ) throws -> Self {
+        let link = try MonitorDiscovery.standardLink(id: id)
         let before = try inspect(link, expected: id)
         guard from == nil || before.current == from, allowed.allSatisfy(before.ports.contains),
             arrival || allowed.contains(before.current), allowed.contains(to)
@@ -98,13 +120,20 @@ public struct StandardInput: Equatable {
         if before.current == to { return before }
         let packet = Frame.encode([3, 0x60, 0, UInt8(to)])
         usleep(220_000)
+        guard canContinue() else { throw MonitorError("Switch interrupted.") }
         try link.send(packet, source: 0x51)
         Thread.sleep(forTimeInterval: 5)
-        let after = try MonitorDiscovery(standard: true)
+        let after = try MonitorDiscovery.standardLink(id: id)
         guard after.standardID == id, try DDCController(standardLink: after).get(0x60).value == to else {
             throw MonitorError("Input readback disagreed. Use the monitor to return.")
         }
-        return Self(id: id, ports: before.ports, current: to)
+        return Self(id: id, ports: before.ports, current: to, modelName: before.modelName)
+    }
+}
+
+public struct StandardReturnFailure: LocalizedError {
+    public var errorDescription: String? {
+        "Return unconfirmed. Select this Mac in the monitor’s Input menu, then refresh."
     }
 }
 
@@ -112,18 +141,32 @@ public struct StandardProfile: Codable, Equatable {
     public let id: Data
     public let home, other: Int
     public let arrivalOnly: Bool
-    public func test() throws -> StandardInput {
+    public func test(canContinue: () -> Bool = { true }) throws -> StandardInput {
         try Monitor.exclusive {
-            _ = try StandardInput.change(id: id, from: home, to: other, allowed: [home, other])
+            _ = try StandardInput.change(
+                id: id, from: home, to: other, allowed: [home, other], canContinue: canContinue)
             Thread.sleep(forTimeInterval: 4)
-            return try StandardInput.change(id: id, from: other, to: home, allowed: [home, other])
+            do {
+                return try StandardInput.change(
+                    id: id, from: other, to: home, allowed: [home, other], canContinue: canContinue)
+            } catch {
+                throw StandardReturnFailure()
+            }
         }
     }
-    public func select(local: Bool) throws -> StandardInput {
+    public func select(local: Bool, canContinue: () -> Bool = { true }) throws -> StandardInput {
         guard local || !arrivalOnly else { throw MonitorError("Only the local input is enabled.") }
-        return try Monitor.exclusive {
-            try StandardInput.change(
-                id: id, from: nil, to: local ? home : other, allowed: [home, other], arrival: arrivalOnly)
-        }
+        return try Monitor.exclusive { try switchInput(local: local, canContinue: canContinue) }
+    }
+
+    func switchInput(local: Bool, canContinue: () -> Bool) throws -> StandardInput {
+        guard home != other, local || !arrivalOnly else { throw MonitorError("Invalid destination.") }
+        return try StandardInput.change(
+            id: id, from: nil, to: local ? home : other, allowed: [home, other], arrival: arrivalOnly,
+            canContinue: canContinue)
+    }
+
+    public func matches(_ screen: StandardInput) -> Bool {
+        screen.id == id && home != other && screen.ports.contains(home) && screen.ports.contains(other)
     }
 }
