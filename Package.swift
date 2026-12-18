@@ -6,5 +6,6 @@ let package = Package(
     platforms: [.macOS(.v13)],
     targets: [
         .target(name: "ConfluxKit"),
+        .testTarget(name: "ConfluxKitTests", dependencies: ["ConfluxKit"])
     ]
 )
