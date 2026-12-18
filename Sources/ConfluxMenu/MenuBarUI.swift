@@ -335,11 +335,27 @@ struct MenuBarUI: View {
     @ObservedObject var keys: KeyboardShortcutManager
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
-    enum Pane { case shortcuts, devices, help, compatibility, windows, clipboard }
+    enum Pane: String {
+        case shortcuts = "Keyboard Shortcuts"
+        case devices = "Keyboard & Mouse"
+        case help = "Help & Settings"
+        case compatibility = "Compatibility"
+        case windows = "Restore Windows"
+        case clipboard = "Clipboard Sync"
+
+        var nested: Bool { self == .windows || self == .compatibility }
+        var subtitle: String {
+            switch self {
+            case .clipboard: return "Conflux  ·  Mac ↔ Linux"
+            case .windows, .compatibility: return "Conflux  ·  Help & Settings"
+            default: return "Conflux"
+            }
+        }
+    }
     private var pane: Pane? { model.pane }
     @State private var resetTarget: Bool?
-    @State private var helpTopic: HelpTopic? = .recovery
-    private enum HelpTopic { case recovery, timing, inset }
+    @State private var helpTopic: HelpTopic?
+    private enum HelpTopic { case recovery, timing, inset, missing }
 
     private var detailColor: Color {
         Color(white: scheme == .dark ? 0.84 : 0.29)
@@ -384,18 +400,9 @@ struct MenuBarUI: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Group {
-                if pane == .clipboard, resetTarget == nil {
-                    HStack(spacing: 11) {
-                        if let mark = Brand.mark {
-                            Image(nsImage: mark).resizable().scaledToFit().frame(width: 39, height: 39)
-                                .accessibilityHidden(true)
-                        }
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Clipboard Sync").font(.system(size: 16, weight: .semibold))
-                            Text("Mac ↔ Linux  ·  Plain Text").font(.system(size: 13)).foregroundStyle(detailColor)
-                        }
-                        Spacer()
-                        Button("Done") { model.pane = nil }
+                if let pane, resetTarget == nil {
+                    PanelHeader(title: pane.rawValue, subtitle: pane.subtitle, nested: pane.nested) {
+                        model.pane = pane.nested ? .help : nil
                     }
                 } else { header }
             }.frame(height: 70)
@@ -442,7 +449,7 @@ struct MenuBarUI: View {
     private func resetConfirmation(_ standard: Bool) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Reset Saved Inputs?").font(.headline)
-            Text("This removes the input settings for all displays and pauses device following. You’ll need to test both inputs again.")
+            Text("This pauses device following and clears every display’s inputs. Test them again to resume.")
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Cancel") { resetTarget = nil }
@@ -461,22 +468,12 @@ struct MenuBarUI: View {
         case .clipboard:
             ClipboardPane(sync: model.clipboard, pairing: model.pairing, host: model.devices.host)
         case .devices:
-            VStack(alignment: .leading, spacing: 10) {
-                paneHeader("Keyboard & Mouse")
-                DevicesPane(
-                    devices: model.devices, busy: model.busy, mode: mode, standard: model.standard)
-            }
+            DevicesPane(devices: model.devices, busy: model.busy, mode: mode, standard: model.standard)
         case .help: help
         case .windows:
-            VStack(alignment: .leading, spacing: 10) {
-                paneHeader("Restore Windows")
-                WindowRestorationPane(windows: model.windows)
-            }.padding(.vertical, 8)
+            WindowRestorationPane(windows: model.windows)
         case .compatibility:
-            VStack(alignment: .leading, spacing: 10) {
-                paneHeader("Compatibility")
-                CompatibilityPane(model: model)
-            }.padding(.vertical, 8)
+            CompatibilityPane(model: model).padding(.vertical, 14)
         case nil:
             if let problem = model.error {
                 errorView(problem)
@@ -487,7 +484,7 @@ struct MenuBarUI: View {
             } else if let snapshot = model.snapshot {
                 controls(snapshot)
             } else {
-                Text(status).foregroundStyle(detailColor)
+                ProgressView().controlSize(.small).accessibilityLabel(status)
             }
         }
     }
@@ -690,74 +687,46 @@ struct MenuBarUI: View {
         }.font(.system(size: 12))
     }
 
-    private func paneHeader(_ title: String) -> some View {
-        HStack {
-            Text(title).font(.system(size: 15, weight: .semibold))
-            Spacer()
-            Button {
-                model.pane = nil
-            } label: {
-                Text("Done").font(.system(size: 12, weight: .medium))
-                    .padding(.horizontal, 11).frame(height: 27)
-            }.buttonStyle(PanelButton(tile: true))
-        }
-    }
-
     private var shortcutList: some View {
         VStack(alignment: .leading, spacing: 12) {
-            paneHeader("Keyboard Shortcuts")
-            Text("⌃ Control     ⌥ Option     ⌘ Command")
-                .font(.system(size: 12)).foregroundStyle(detailColor)
-            Divider()
-            ForEach(model.availableShortcuts) { item in
-                HStack {
-                    Text(model.standard ? (item == .mac ? "This Mac" : "Other Computer") : item.title)
-                    Spacer()
-                    Text("⌃⌥⌘").foregroundStyle(detailColor)
-                    Picker(
-                        model.standard ? (item == .mac ? "This Mac" : "Other Computer") : item.title,
-                        selection: Binding(
-                            get: { keys.selected[item] ?? 0 },
-                            set: { keys.bind(item, to: $0) })
-                    ) {
-                        ForEach(KeyboardShortcutManager.keys.indices, id: \.self) { i in
-                            Text(KeyboardShortcutManager.keys[i]).tag(i)
-                        }
-                    }.labelsHidden().frame(width: 76)
+            PanelRows {
+                ForEach(model.availableShortcuts) { item in
+                    HStack {
+                        Text(model.standard ? (item == .mac ? "This Mac" : "Other Computer") : item.title)
+                        Spacer()
+                        Text("⌃⌥⌘").foregroundStyle(detailColor)
+                        Picker(
+                            model.standard ? (item == .mac ? "This Mac" : "Other Computer") : item.title,
+                            selection: Binding(
+                                get: { keys.selected[item] ?? 0 },
+                                set: { keys.bind(item, to: $0) })
+                        ) {
+                            ForEach(KeyboardShortcutManager.keys.indices, id: \.self) { i in
+                                Text(KeyboardShortcutManager.keys[i]).tag(i)
+                            }
+                        }.labelsHidden().frame(width: 76)
+                    }.frame(height: 39)
+                    if item != model.availableShortcuts.last { Divider() }
                 }
             }
+            Text("⌃ Control     ⌥ Option     ⌘ Command")
+                .font(.system(size: 12)).foregroundStyle(detailColor)
+                .frame(maxWidth: .infinity)
             if let problem = keys.warning { warning(problem) }
         }.font(.system(size: 13))
     }
 
     private var help: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            paneHeader("Help & Settings")
-            ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                    LaunchAtLoginToggle()
-                    Button { model.pane = .windows } label: {
-                        HStack {
-                            Label("Restore Windows", systemImage: "macwindow.on.rectangle")
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                        }.padding(.horizontal, 4)
-                    }
-                    Button { model.pane = .compatibility } label: {
-                        HStack {
-                            Label("Check Compatibility", systemImage: "checklist")
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                        }
-                        .padding(.horizontal, 4)
-                    }
-                    Divider()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                LaunchAtLoginToggle().padding(.horizontal, 5).frame(height: 26)
+                PanelLink(name: "Restore Windows", icon: "macwindow.on.rectangle") { model.pane = .windows }
+                PanelLink(name: "Check Compatibility", icon: "checklist") { model.pane = .compatibility }
+                Divider()
+                VStack(alignment: .leading, spacing: 7) {
                     if model.standard {
-                        heading("Return to This Mac")
-                        Text("Choose the Mac’s input on the monitor. USB-C may appear as DisplayPort.")
-                            .foregroundStyle(detailColor)
-                        heading("Missing Inputs?")
-                        Text("Enable DDC/CI and use full screen.").foregroundStyle(detailColor)
+                        topic(.recovery, "Return to This Mac", "Select this Mac’s input on the monitor. USB-C may appear as DisplayPort.")
+                        topic(.missing, "Missing Inputs?", "Enable DDC/CI and use full screen.")
                         HStack {
                             if !model.workspace.profiles.isEmpty {
                                 Button("Reset Inputs") { changeProfile(true) }
@@ -776,10 +745,9 @@ struct MenuBarUI: View {
                         Divider()
                         Button("Set Up Another Monitor") { changeProfile(true) }.disabled(model.busy)
                     }
-                }.padding(.vertical, 2)
-            }
+                }.padding(.horizontal, 4)
+            }.padding(.vertical, 10)
         }
-        .padding(.vertical, 8)
         .font(.system(size: 13))
     }
 

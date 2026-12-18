@@ -18,14 +18,18 @@ final class LinuxWindow: NSWindow {
             contentRect: NSRect(x: 0, y: 0, width: 400, height: 154), styleMask: [.titled, .closable],
             backing: .buffered, defer: false)
         isReleasedWhenClosed = false
-        title = "Conflux  ·  Linux"
+        title = "Conflux"
         acceptsMouseMovedEvents = true
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         let label = NSTextField(labelWithString: server.pointerReceiver
             ? "Switch your keyboard back to return to the Mac."
-            : "Press Control + Escape to return to the Mac.")
+            : "Press ⌃ Esc to return to this Mac.")
         instruction.font = .systemFont(ofSize: 16, weight: .semibold)
-        let stack = NSStackView(views: [instruction, label])
+        let mark = NSImageView(image: Brand.mark ?? NSApp.applicationIconImage)
+        mark.imageScaling = .scaleProportionallyUpOrDown
+        mark.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        mark.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        let stack = NSStackView(views: [mark, instruction, label])
         stack.orientation = .vertical
         stack.spacing = 11
         stack.translatesAutoresizingMaskIntoConstraints = false

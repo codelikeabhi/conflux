@@ -11,7 +11,7 @@ import (
 )
 
 func zenity(args ...string) *exec.Cmd {
-	cmd := exec.Command("zenity", args...)
+	cmd := exec.Command("zenity", append([]string{"--title=" + appTitle}, args...)...)
 	if locale := os.Getenv("LC_ALL") + os.Getenv("LC_CTYPE") + os.Getenv("LANG"); locale == "" || locale == "C" || locale == "POSIX" {
 		cmd.Env = append(os.Environ(), "LC_ALL=C.UTF-8")
 	}
@@ -22,28 +22,34 @@ func zenity(args ...string) *exec.Cmd {
 // No shell, no user-provided executable names, and no text parsing for
 // consent. An accepted dialog is the only affirmative result.
 func (platform) show(p panel) (int, error) {
-	args := []string{"--title=Conflux", "--width=470"}
+	args := []string{"--width=470"}
 	text := "<b>" + html.EscapeString(p.title) + "</b>\n\n" + html.EscapeString(p.details)
 	switch {
 	case len(p.items) > 0:
-		height := "--height=475"
-		if len(p.items) < 7 {
-			height = "--height=365"
+		// The native bottom-left button already quits the app.
+		if p.title == "Your Desk" && p.items[len(p.items)-1] == "Quit Conflux" {
+			p.items = p.items[:len(p.items)-1]
 		}
+		height := "--height=" + strconv.Itoa(247+min(10, max(3, len(p.items)))*32)
 		args = append(args, "--list", height, "--text="+text, "--hide-header", "--column=ID", "--column=Action", "--hide-column=1", "--print-column=1", "--ok-label="+p.accept)
-		if p.title == "Your Desk" {
+		switch p.title {
+		case "Your Desk":
 			args = append(args, "--cancel-label=Quit")
+		case "Background Controls", "Monitor Setup":
+			args = append(args, "--cancel-label=Back")
 		}
 		for i, name := range p.items {
 			args = append(args, strconv.Itoa(i+1), " "+html.EscapeString(name))
 		}
 	case p.accept != "":
 		args = append(args, "--question", "--default-cancel", "--text="+text, "--ok-label="+p.accept)
+	case len(p.details) < 200 && !strings.Contains(p.details, "\n"):
+		args = append(args, "--info", "--text="+text, "--ok-label=Done")
 	default:
 		args = append(args, "--text-info", "--height=340", "--ok-label=Done")
 	}
 	cmd := zenity(args...)
-	if p.accept == "" {
+	if p.accept == "" && (len(p.details) >= 200 || strings.Contains(p.details, "\n")) {
 		cmd.Stdin = strings.NewReader(p.title + "\n\n" + p.details)
 	}
 	result, err := cmd.Output()
@@ -65,7 +71,12 @@ func (platform) show(p panel) (int, error) {
 	return n - 1, nil
 }
 func (platform) working(text string, task func()) {
-	cmd := zenity("--progress", "--pulsate", "--auto-close", "--no-cancel", "--title=Conflux", "--width=430", "--text="+html.EscapeString(text))
+	done := make(chan struct{})
+	go func() { defer close(done); task() }()
+	if !waitForProgress(done) {
+		return
+	}
+	cmd := zenity("--progress", "--pulsate", "--auto-close", "--no-cancel", "--width=430", "--text="+html.EscapeString(text))
 	pipe, err := cmd.StdinPipe()
 	if err == nil {
 		if cmd.Start() == nil {
@@ -74,5 +85,5 @@ func (platform) working(text string, task func()) {
 		}
 		defer pipe.Close()
 	}
-	task()
+	<-done
 }

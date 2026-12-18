@@ -272,18 +272,17 @@ struct WindowRestorationPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Toggle(isOn: Binding(get: { windows.enabled }, set: windows.setEnabled)) {
-                HStack {
-                    Text("Restore on Return").fontWeight(.semibold)
-                    Spacer()
-                }
-            }.toggleStyle(.switch)
-            Text("Put open windows back on their external displays after Conflux switches away and back.")
+            PanelRows {
+                Toggle(isOn: Binding(get: { windows.enabled }, set: windows.setEnabled)) {
+                    HStack { Label("Restore on Return", systemImage: "macwindow.on.rectangle").fontWeight(.medium); Spacer() }
+                }.toggleStyle(.switch).frame(height: 44)
+            }
+            Text("Move windows back to their displays when you return to this Mac.")
             if windows.enabled && !windows.authorized {
                 Text("Allow Conflux in System Settings → Privacy & Security → Accessibility.")
                 Button("Check Permission") { windows.refreshPermission() }
             } else {
-                Text("Requires Accessibility access. Layouts stay in memory until return, sleep or expiry.")
+                Text("Requires Accessibility. Layouts stay in memory only.")
                     .foregroundStyle(.secondary)
                 if !windows.message.isEmpty { Text(windows.message).fontWeight(.medium) }
             }

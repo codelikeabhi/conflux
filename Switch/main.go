@@ -114,7 +114,7 @@ func (g guide) configure(hw hardware, mode string, wait func(time.Duration)) err
 		}
 		manual = true
 	}
-	intro := "Show this computer full screen. Wake the other computer. Saving replaces the previous setup."
+	intro := "Use full screen here. Wake both computers. Saving replaces the old setup."
 	if !manual && !usb {
 		intro += " Connect both Bluetooth devices here."
 	}
@@ -153,7 +153,7 @@ func (g guide) configure(hw hardware, mode string, wait func(time.Duration)) err
 		if err != nil {
 			return err
 		}
-		arrival, err = g.pick("Follow Mode", "Keep one controller awake for two computers. Use Arrival Mode on every computer for larger setups.", []string{"Two Computers — switch both ways from here", "Arrival Mode — switch only when the USB group arrives here"})
+		arrival, err = g.pick("Follow Mode", "Two computers need one awake controller. For three or more, set Arrival Mode on each.", []string{"Two Computers — switch both ways from here", "Arrival Mode — switch only when the USB group arrives here"})
 		if err != nil {
 			return err
 		}
@@ -170,14 +170,14 @@ func (g guide) configure(hw hardware, mode string, wait func(time.Duration)) err
 		for _, d := range devices {
 			names = append(names, d.Name)
 		}
-		n, err = g.pick("Choose a Keyboard", "Select the connected Bluetooth keyboard that moves between computers.", names)
+		n, err = g.pick("Choose a Keyboard", "Choose the connected Bluetooth keyboard to follow.", names)
 		if err != nil {
 			return err
 		}
 		p.Keyboard = devices[n]
 		names = append(names[:n], names[n+1:]...)
 		devices = append(devices[:n], devices[n+1:]...)
-		n, err = g.pick("Choose a Mouse", "Select the Bluetooth mouse you use with this keyboard.", names)
+		n, err = g.pick("Choose a Mouse", "Choose the matching Bluetooth mouse.", names)
 		if err != nil {
 			return err
 		}
@@ -185,7 +185,7 @@ func (g guide) configure(hw hardware, mode string, wait func(time.Duration)) err
 		if !p.valid() {
 			return errors.New("choose two distinct devices with stable identities")
 		}
-		arrival, err = g.pick("Follow Mode", "Keep one controller awake for two computers. Use Arrival Mode on every computer for larger setups.", []string{
+		arrival, err = g.pick("Follow Mode", "Two computers need one awake controller. For three or more, set Arrival Mode on each.", []string{
 			"Two Computers — switch both ways from here",
 			"Arrival Mode — switch only when both devices arrive here",
 		})
@@ -212,7 +212,7 @@ func (g guide) configure(hw hardware, mode string, wait func(time.Duration)) err
 	if arrival == 0 {
 		p.Other = target
 	}
-	details := fmt.Sprintf("%s → %s → %s.\n\nThe display will switch away and back. Keep your devices here. If the monitor stops responding, restore the original input using its Input menu.", label(p.Home), label(target), label(p.Home))
+	details := fmt.Sprintf("%s → %s → %s.\n\nKeep your devices here during the test. If the picture stays away, restore the first input in the monitor’s Input menu.", label(p.Home), label(target), label(p.Home))
 	answer, err := g.confirm("Test Both Inputs", details, "Run Test", "TEST")
 	if err != nil || answer != "TEST" {
 		return errors.New("setup canceled without a write")
@@ -221,7 +221,7 @@ func (g guide) configure(hw hardware, mode string, wait func(time.Duration)) err
 	if err != nil {
 		return fmt.Errorf("%w. Restore this computer with the monitor controls. No new profile saved", err)
 	}
-	answer, err = g.confirm("Confirm Both Pictures", "Did the other computer appear and this picture return? Save only if you saw both pictures.", "Save Setup", "YES")
+	answer, err = g.confirm("Confirm Both Pictures", "Save only if you saw the other computer and then this one.", "Save Setup", "YES")
 	if err != nil || answer != "YES" {
 		return errors.New("no new profile saved")
 	}

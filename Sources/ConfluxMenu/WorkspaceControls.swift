@@ -38,7 +38,7 @@ struct WorkspaceControls: View {
                     preset("Mixed", .mixed)
                 }
             }
-            Text("Mixed keeps display 1 on Work and the rest on Personal.")
+            Text("Mixed · Display 1 uses Work. Others use Personal.")
                 .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
         }
         WorkspaceScreens(model: model)
@@ -53,7 +53,7 @@ struct WorkspaceRecovery: View {
             Text(model.workspace.issue ?? "Check Displays")
                 .fontWeight(.medium).lineLimit(3)
             WorkspaceScreens(model: model)
-            Text("If Return fails, select the Mac’s input on that display. Refresh before switching again.")
+            Text("If Return fails, select the Mac input on the display, then refresh.")
                 .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             Button("Refresh Displays") { model.run() }
         }.font(.system(size: 13)).disabled(model.busy)

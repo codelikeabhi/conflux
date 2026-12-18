@@ -109,30 +109,70 @@ func (a *desktopAgent) pause() {
 	}
 }
 
+const appTitle = "Conflux"
+
+// Keep the first screen focused on destinations. Only the initial setup
+// shows all of the ways to configure a monitor.
+func setupActions(p Profile) []trayAction {
+	a := []trayAction{{"Set Up Bluetooth Follow", "setup"}, {"Set Up USB Switch", "setup --usb"}, {"Set Up Monitor Only", "setup --manual"}}
+	if p.Verified && p.Other != 0 {
+		a = append(a, trayAction{"Set Up Second Monitor", "setup --second"})
+	}
+	return a
+}
+
+func backgroundActions(p Profile) []trayAction {
+	var a []trayAction
+	if !p.Manual {
+		a = append(a, trayAction{"Follow Devices", "watch"}, trayAction{"Follow Devices + Keyboard Shortcuts", "watch --shortcuts"})
+	}
+	return append(a, trayAction{"Keyboard Shortcuts", "shortcuts"})
+}
+
 func desktopActions(p Profile, active bool) []trayAction {
 	var items []trayAction
-	if active {
-		items = append(items, trayAction{"Check Background Status", "status"}, trayAction{"Pause Follow and Shortcuts", "pause"})
-	}
 	if p.Verified && p.valid() {
-		items = append(items, trayAction{"Minimize to Tray", "minimize"})
-		if !active {
-			if !p.Manual {
-				items = append(items, trayAction{"Follow Devices", "watch"}, trayAction{"Follow Devices + Keyboard Shortcuts", "watch --shortcuts"})
-			}
-			items = append(items, trayAction{"Keyboard Shortcuts", "shortcuts"})
-		}
 		tray := newTray(p, nil)
 		items = append(items, tray.items[:len(tray.items)-1]...)
-	}
-	items = append(items, trayAction{"Compatibility Report", "report"})
-	if !active {
-		items = append(items, trayAction{"Set Up Bluetooth Follow", "setup"}, trayAction{"Set Up USB Switch", "setup --usb"}, trayAction{"Set Up Monitor Only", "setup --manual"})
-		if p.Verified && p.Other != 0 {
-			items = append(items, trayAction{"Set Up Second Monitor", "setup --second"})
+		if active {
+			items = append(items, trayAction{"Check Background Status", "status"}, trayAction{"Pause Follow and Shortcuts", "pause"})
+		} else {
+			items = append(items, trayAction{"Background Controls…", "background"}, trayAction{"Monitor Setup…", "settings"})
 		}
+		items = append(items, trayAction{"Minimize to Tray", "minimize"})
+	} else if !active {
+		items = setupActions(p)
+	} else {
+		items = append(items, trayAction{"Pause Follow and Shortcuts", "pause"})
 	}
-	return append(items, trayAction{"Quit Conflux", "quit"})
+	return append(items, trayAction{"Compatibility Report", "report"}, trayAction{"Quit Conflux", "quit"})
+}
+
+func chooseAction(view graphical, title, details, accept string, actions []trayAction) (trayAction, error) {
+	labels := make([]string, len(actions))
+	for i, item := range actions {
+		labels[i] = item.title
+	}
+	n, err := view.show(panel{title, details, labels, accept})
+	if err != nil {
+		return trayAction{}, err
+	}
+	if n < 0 || n >= len(actions) {
+		return trayAction{}, canceled
+	}
+	return actions[n], nil
+}
+
+func waitForProgress(done <-chan struct{}) bool {
+	// A quick refresh should not flash a separate window.
+	timer := time.NewTimer(400 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-done:
+		return false
+	case <-timer.C:
+		return true
+	}
 }
 
 func desktop(hw hardware, view graphical) error {
@@ -154,7 +194,7 @@ func desktop(hw hardware, view graphical) error {
 	for {
 		p, loadErr := load()
 		active, status := a.state()
-		intro := "Check your monitor or choose how to switch."
+		intro := "Choose how to set up your desk."
 		if loadErr == nil {
 			intro = clean(p.Screen.Name) + "  •  " + label(p.Home)
 			if p.Second != nil {
@@ -164,7 +204,7 @@ func desktop(hw hardware, view graphical) error {
 				intro += "  •  Arrival Mode"
 			}
 			if active {
-				intro += "\nBackground controls enabled. Pause before editing your setup."
+				intro += "\nPause background controls to edit setup."
 			}
 			if status != "" && !active {
 				intro += "\n" + status
@@ -175,21 +215,26 @@ func desktop(hw hardware, view graphical) error {
 		if hasClipboard {
 			actions = append([]trayAction{{"Clipboard Sync", "clipboard"}}, actions...)
 		}
-		labels := make([]string, len(actions))
-		for i, item := range actions {
-			labels[i] = item.title
-		}
-		n, err := view.show(panel{"Your Desk", intro, labels, "Open"})
+		selected, err := chooseAction(view, "Your Desk", intro, "Open", actions)
 		if errors.Is(err, canceled) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if n < 0 || n >= len(actions) {
-			return canceled
+		switch selected.command {
+		case "background":
+			selected, err = chooseAction(view, "Background Controls", "Choose what stays active while Conflux is open.", "Next", backgroundActions(p))
+		case "settings":
+			selected, err = chooseAction(view, "Monitor Setup", "Your saved setup stays in place until you confirm a new one.", "Next", setupActions(p))
 		}
-		cmd := actions[n].command
+		if errors.Is(err, canceled) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		cmd := selected.command
 		switch cmd {
 		case "clipboard":
 			err = clipboard.clipboardUI()
@@ -207,9 +252,9 @@ func desktop(hw hardware, view graphical) error {
 			var how []string
 			if cmd != "shortcuts" {
 				if len(p.USB) > 0 {
-					how = append(how, "Allow a few seconds for the USB switch to settle. Losing power to the group can also switch the picture.")
+					how = append(how, "Wait a few seconds after switching. USB power loss can also switch the display.")
 				} else {
-					how = append(how, "Move the keyboard and mouse about five seconds apart. Sleeping devices can resemble a switch.")
+					how = append(how, "Switch devices five seconds apart. Sleeping devices can also trigger a switch.")
 				}
 			}
 			if cmd != "watch" {
@@ -222,8 +267,11 @@ func desktop(hw hardware, view graphical) error {
 					how = append(how, k.title+"   "+keyHint(k.key))
 				}
 			}
-			how = append(how, "Minimize to Tray for background control. Closing Conflux stops these controls.")
-			_, err = view.show(panel{actions[n].title, strings.Join(how, "\n\n"), nil, "Enable"})
+			if cmd != "watch" && runtime.GOOS == "linux" {
+				how = append(how, "Allow shortcuts when your desktop asks.")
+			}
+			how = append(how, "Use Minimize to Tray to keep controls active.")
+			_, err = view.show(panel{selected.title, strings.Join(how, "\n\n"), nil, "Enable"})
 			if err == nil {
 				a.pause()
 				a.start(hw, p, cmd != "shortcuts", cmd != "watch")
@@ -238,7 +286,7 @@ func desktop(hw hardware, view graphical) error {
 			var b strings.Builder
 			err = withDisplay(func() error {
 				var e error
-				view.working("Checking monitor compatibility without changing the picture…", func() { e = report(hw, p, &b) })
+				view.working("Checking compatibility…", func() { e = report(hw, p, &b) })
 				return e
 			})
 			if err == nil {
@@ -249,7 +297,7 @@ func desktop(hw hardware, view graphical) error {
 		default:
 			err = withDisplay(func() error { return g.configure(hw, cmd, time.Sleep) })
 			if err == nil {
-				err = info("Setup Saved", "Choose a destination or enable background controls in Conflux.")
+				err = info("Setup Saved", "Switch inputs or choose Background Controls.")
 			}
 		}
 		if err != nil && !errors.Is(err, canceled) {
@@ -299,5 +347,5 @@ func keyHint(key byte) string {
 	if runtime.GOOS == "windows" {
 		return "Ctrl + Alt + Shift + " + string(key)
 	}
-	return "Ctrl + Super + " + string(key) + " (subject to desktop approval)"
+	return "Ctrl + Super + " + string(key)
 }

@@ -18,7 +18,7 @@ struct StandardPane: View {
                     GlassGroup {
                         HStack(spacing: 10) {
                             port("This Mac", profile.home, .usbC)
-                            if !profile.arrivalOnly { port("Other Computer", profile.other, .hdmi1) }
+                            if !profile.arrivalOnly { port("Computer 2", profile.other, .hdmi1) }
                         }
                     }
                 }
@@ -41,7 +41,7 @@ struct StandardPane: View {
             } else if model.tested != nil {
                 Text("Did both inputs appear on \(input.modelName)?").font(.headline)
                 Text(
-                    "Save only if the other computer appeared, then this Mac returned."
+                    "Save only if you saw the other computer and then this Mac."
                 )
                 HStack {
                     Button("Cancel") {
@@ -71,7 +71,7 @@ struct StandardPane: View {
                         detail)
                 }
             }
-            VStack(spacing: 0) {
+            PanelRows {
                 HStack {
                     rowTitle("This Mac", "laptopcomputer")
                     Spacer()
@@ -93,8 +93,6 @@ struct StandardPane: View {
                     .fixedSize()
                 }.frame(height: 43)
             }
-            .padding(.horizontal, 12)
-            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: PanelButton.radius))
             Toggle(isOn: prior.first.map { .constant($0.arrivalOnly) } ?? $arrival) {
                 HStack {
                     Text("Arrival Mode").fontWeight(.medium)
@@ -109,7 +107,7 @@ struct StandardPane: View {
             VStack(spacing: 10) {
                 Text(
                     canTest
-                        ? "The test switches away and back. If needed, return via the monitor’s Input menu."
+                        ? "The picture switches twice. Use the monitor’s Input menu if it stays away."
                         : "Show this Mac full screen, then choose the other computer’s input."
                 )
                 .foregroundStyle(detail).multilineTextAlignment(.center)
@@ -144,10 +142,15 @@ struct StandardPane: View {
         Button {
             model.invoke(.input(source))
         } label: {
-            VStack(spacing: 4) {
-                Text(title).fontWeight(.semibold)
-                Text(StandardInput.label(value))
-            }.frame(maxWidth: .infinity, minHeight: 58)
+            HStack(spacing: 8) {
+                Image(systemName: source == .usbC ? "laptopcomputer" : "desktopcomputer")
+                    .font(.system(size: 18)).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.82)
+                    Text(StandardInput.label(value)).font(.system(size: 12)).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }.padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 56)
         }.buttonStyle(PanelButton(selected: input.current == value, tile: true))
     }
 }

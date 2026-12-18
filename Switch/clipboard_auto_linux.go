@@ -463,12 +463,12 @@ func (p platform) clipboardUI() error {
 	}
 	saved, err := loadClip(path)
 	if errors.Is(err, os.ErrNotExist) {
-		result, e := zenity("--entry", "--title=Conflux • Clipboard Sync", "--text=On the Mac, choose Clipboard Sync → Automatic Sync. Enter the address shown there.", "--entry-text=").Output()
+		result, e := zenity("--entry", "--text=On Mac, open Clipboard Sync → Automatic Sync.\nEnter the Mac address below.", "--entry-text=").Output()
 		if e != nil {
 			return canceled
 		}
 		return setupClip(strings.TrimSpace(string(result)), func(code string) bool {
-			_, e := p.show(panel{"Compare with Your Mac", code + "\n\nConfirm on both devices only if all groups match. New plain text, including unmarked passwords, will sync automatically at login.", nil, "Codes Match"})
+			_, e := p.show(panel{"Compare with Your Mac", code + "\n\nConfirm only if every group matches. Plain text syncs at login, including unmarked passwords.", nil, "Codes Match"})
 			return e == nil
 		})
 	}
@@ -480,7 +480,7 @@ func (p platform) clipboardUI() error {
 	if status == "Paused" {
 		action, label = "resume", "Resume Sync"
 	}
-	n, err := p.show(panel{"Clipboard Sync", status + " • " + saved.Host + "\n\nPause before copying secrets. Closing the desktop app leaves automatic sync running.", []string{label, "Update Mac Address…", "Forget Mac…", "Back"}, "Choose"})
+	n, err := p.show(panel{"Clipboard Sync", status + " • " + saved.Host + "\n\nPause before copying secrets.", []string{label, "Update Mac Address…", "Forget Mac…"}, "Choose"})
 	if err != nil {
 		return err
 	}
@@ -488,7 +488,7 @@ func (p platform) clipboardUI() error {
 	case 0:
 		return manageClip(action)
 	case 1:
-		result, e := zenity("--entry", "--title=Update Mac Address", "--text=Enter this same Mac’s current local address. Its saved fingerprint stays the same.", "--entry-text="+saved.Host).Output()
+		result, e := zenity("--entry", "--text=Update Mac Address\n\nEnter the new address for the same Mac.", "--entry-text="+saved.Host).Output()
 		if e != nil {
 			return canceled
 		}

@@ -43,7 +43,7 @@ func (d winDialog) template() dialogWords {
 	var out dialogWords
 	height := uint16(175)
 	if len(d.items) > 0 {
-		height = 286
+		height = uint16(130 + min(10, max(3, len(d.items)))*16)
 	}
 	if d.accept == "" {
 		height = 257
@@ -54,7 +54,7 @@ func (d winDialog) template() dialogWords {
 	out.dword(0x80c808c0) // popup, caption, system menu, centered, set font
 	out.dword(0)
 	out = append(out, 0, 0, 0, 316, height, 0, 0)
-	out.str("Conflux")
+	out.str(appTitle)
 	out = append(out, 10)
 	out.str("Segoe UI")
 	var count uint16
@@ -68,7 +68,7 @@ func (d winDialog) template() dialogWords {
 	} else {
 		if len(d.items) > 0 {
 			out.item(12, label, 14, 34, 286, 48, 0x80, desc)
-			out.item(13, list, 14, 84, 288, 157, 0x00a10101, "")
+			out.item(13, list, 14, 84, 288, height-125, 0x00a10101, "")
 			count += 2
 		} else {
 			out.item(12, edit, 14, 34, 288, height-76, 0x00210844, desc)
@@ -91,6 +91,8 @@ func (d winDialog) template() dialogWords {
 			cancel := "Cancel"
 			if d.title == "Your Desk" {
 				cancel = "Quit"
+			} else if d.title == "Monitor Setup" || d.title == "Background Controls" {
+				cancel = "Back"
 			}
 			out.item(2, button, 125, height-31, 77, 20, cancelStyle, cancel)
 			count++
@@ -201,11 +203,19 @@ func (d *winDialog) open() (int, error) {
 	}
 	return int(result) - 1, nil
 }
-func (platform) show(p panel) (int, error) { return (&winDialog{panel: p}).open() }
+func (platform) show(p panel) (int, error) {
+	if p.title == "Your Desk" && len(p.items) > 0 && p.items[len(p.items)-1] == "Quit Conflux" {
+		p.items = p.items[:len(p.items)-1]
+	}
+	return (&winDialog{panel: p}).open()
+}
 func (platform) working(text string, task func()) {
 	done := make(chan struct{})
 	go func() { defer close(done); task() }()
-	d := winDialog{panel: panel{title: "Conflux", details: text}, until: done}
+	if !waitForProgress(done) {
+		return
+	}
+	d := winDialog{panel: panel{title: appTitle, details: text}, until: done}
 	d.open()
 	<-done
 }

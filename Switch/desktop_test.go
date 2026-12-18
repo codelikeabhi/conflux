@@ -116,7 +116,7 @@ func TestDesktopBackgroundControls(t *testing.T) {
 		t.Fatal(err)
 	}
 	hw := &desktopStub{fake{current: 15}, make(chan struct{})}
-	ui := &scriptedPanel{t, []string{"Follow Devices +", "Enable", "Minimize to Tray", "Pause Follow", "Quit Conflux"}}
+	ui := &scriptedPanel{t, []string{"Background Controls", "Follow Devices +", "Enable", "Minimize to Tray", "Pause Follow", "Quit Conflux"}}
 	if err := desktop(hw, ui); err != nil || len(ui.steps) != 0 || len(hw.writes) != 0 {
 		t.Fatal(ui, hw, err)
 	}
@@ -130,4 +130,21 @@ func TestDesktopBackgroundControls(t *testing.T) {
 		t.Fatal(err)
 	}
 	lock.Close()
+}
+
+func TestDesktopBackDoesNotEditSetup(t *testing.T) {
+	localDesktop(t)
+	if err := save(profile); err != nil {
+		t.Fatal(err)
+	}
+	hw := &fake{current: 15}
+	ui := &scriptedPanel{t, []string{"Monitor Setup", "cancel", "Background Controls", "cancel", "Quit Conflux"}}
+	if err := desktop(hw, ui); err != nil || len(ui.steps) > 0 || len(hw.writes) > 0 {
+		t.Fatal(err, ui.steps, hw)
+	}
+	done := make(chan struct{})
+	close(done)
+	if waitForProgress(done) {
+		t.Fatal("fast operation triggered a popup")
+	}
 }

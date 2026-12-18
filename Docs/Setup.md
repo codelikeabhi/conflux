@@ -20,7 +20,7 @@ Copy a snippet on your Mac and paste it on Linux, or copy a reply on Linux and p
 
 - Choose **Pause Sync** on either side. Resume on the same computer. Pausing persists across launches. Conflux skips the current clipboard on each new connection, so you may need to copy again.
 - If the Mac changes IP, choose **Update Mac Address** on Linux. The saved fingerprint stays the same. If a computer’s identity changes, verify the device, forget the pairing on both sides and pair again.
-- Linux also accepts `conflux-switch clipboard status`, `pause`, `resume`, `address HOST` or `forget` after `conflux-switch clipboard`. The service runs independently of the Linux desktop window. Closing Conflux on Mac stops sync until it reopens.
+- For terminal control, run `conflux-switch clipboard` followed by `status`, `pause`, `resume`, `address HOST` or `forget`. The service runs independently of the Linux desktop window. Closing Conflux on Mac stops sync until it reopens.
 - If Linux stays disconnected, check `systemctl --user status conflux-clipboard`. Automatic sync needs a systemd user session with the display environment and a graphical session target. On other desktops use a temporary session.
 
 ### Share for 30 Minutes
@@ -73,13 +73,13 @@ Extract the Windows ZIP for x64 or ARM64. Open **Conflux.exe** for the graphical
 ## Graphical Setup
 
 1. Open **Conflux.exe** on Windows or **Conflux Switch** on Linux. Choose **Compatibility Report** to check the monitor without changing inputs.
-2. Choose **Set Up Monitor Only** for manual control and shortcuts, **Set Up Bluetooth Follow** for a keyboard and mouse, or **Set Up USB Switch** for shared USB peripherals. Select a monitor. Follow the device prompts if shown.
+2. On a configured desk, open **Monitor Setup** first. Choose **Set Up Monitor Only** for manual control and shortcuts, **Set Up Bluetooth Follow** for a keyboard and mouse, or **Set Up USB Switch** for shared USB peripherals. Select a monitor. Follow the device prompts if shown.
 3. Keep this computer full screen. For a two-computer setup, choose **Two Computers** when asked. Map the other input. USB-C may be listed as DisplayPort.
 4. Choose **Run Test** to switch away and back. Keep your peripherals here. If the original picture does not return, select its input using the monitor controls.
-5. Choose **Save Setup** only if you saw both pictures in order. A canceled or failed test leaves the existing setup unchanged. To add another display, use **Set Up Second Monitor** after the first round trip.
+5. Choose **Save Setup** only if you saw both pictures in order. A canceled or failed test leaves the existing setup unchanged. To add another display, use **Monitor Setup → Set Up Second Monitor** after the first round trip.
 6. Choose an input to switch manually. For automatic switching select **Follow Devices**, **Keyboard Shortcuts** or the combined option and click **Enable**. Choose **Minimize to Tray** to keep the controls available in the background.
 
-**Check Background Status** shows the latest device state or error. Choose **Pause Follow and Shortcuts** to edit your setup. Closing the main window quits Conflux. Re-enable background controls the next time you launch it.
+Open **Background Controls** to start following devices or enable shortcuts. **Check Background Status** shows the latest device state or error. Choose **Pause Follow and Shortcuts** to edit your setup. Closing the main window quits Conflux. Re-enable background controls the next time you launch it.
 
 The Windows interface uses native Win32 dialogs. Linux uses GTK dialogs through Zenity. If startup fails on Linux, run `conflux-switch desktop` in a terminal to check for a missing Zenity installation or desktop session. You can use the [terminal setup](#connect-the-monitor) even without graphical tools.
 
@@ -113,7 +113,7 @@ Conflux checks the USB group every 1.5 seconds while following and waits for thr
 
 ## Two Monitors
 
-Start with a verified two-way setup. Choose **Set Up Second Monitor**. Select the second screen, map the same two computers and confirm a second round trip. Both monitors must be distinguishable. Linux rejects duplicate EDIDs. In Arrival Mode, only one screen is available.
+Start with a verified two-way setup. Choose **Monitor Setup → Set Up Second Monitor**. Select the second screen, map the same two computers and confirm a second round trip. Both monitors must be distinguishable. Linux rejects duplicate EDIDs. In Arrival Mode, only one screen is available.
 
 | Action | Screen 1 | Screen 2 |
 |---|---|---|

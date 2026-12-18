@@ -25,10 +25,11 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Conflux</string>
 <key>CFBundleIdentifier</key><string>local.conflux.monitor</string>
 <key>CFBundleName</key><string>Conflux</string>
+<key>CFBundleDisplayName</key><string>Conflux</string>
 <key>CFBundleIconFile</key><string>Conflux.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.7.0</string>
-<key>CFBundleVersion</key><string>19</string>
+<key>CFBundleVersion</key><string>20</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSLocalNetworkUsageDescription</key><string>Connect to the paired Linux receiver for keyboard, mouse or clipboard sharing when you opt in.</string>

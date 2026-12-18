@@ -32,9 +32,11 @@ struct DevicesPane: View {
             } else if devices.mode == .usb {
                 usb
             } else {
-                peripheral(true, devices.keyboard, devices.pair?.keyboard)
-                peripheral(false, devices.mouse, devices.pair?.mouse)
-                Divider()
+                PanelRows {
+                    peripheral(true, devices.keyboard, devices.pair?.keyboard).frame(height: 43)
+                    Divider()
+                    peripheral(false, devices.mouse, devices.pair?.mouse).frame(height: 43)
+                }
                 Text(devices.mode == .off ? "Switch inputs manually." : bluetoothHint)
                     .font(.system(size: 13)).foregroundStyle(detail)
             }
@@ -58,7 +60,7 @@ struct DevicesPane: View {
                 ).fontWeight(.semibold)
                 Text(
                     learning.waitingForReturn
-                        ? "Press once to return if still away. Wait for the group to reconnect."
+                        ? "Switch back and wait for the group to reconnect."
                         : "Press the USB switch and wait 8 seconds. The display stays here."
                 )
                 .foregroundStyle(detail)
@@ -67,7 +69,7 @@ struct DevicesPane: View {
                 Label("USB Switch Follow", systemImage: "cable.connector").fontWeight(.semibold)
                 Text(
                     devices.message
-                        ?? "Connect the switch to this Mac. Eject any storage on the switch before you begin."
+                        ?? "Connect the USB switch here. Eject storage on the switch first."
                 )
                 .foregroundStyle(detail)
                 Button("Learn Switch") { devices.learnUSB() }
@@ -146,7 +148,7 @@ struct DevicesPane: View {
             item.keyboard == keyboard && devices.available.filter({ $0.id == item.id }).count == 1
         }
         return HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 15)).frame(width: 22)
+            Image(systemName: icon).font(.system(size: 15)).frame(width: 20).foregroundStyle(Color.accentColor)
             Menu {
                 ForEach(options) { item in
                     Button(item.name + " · " + item.id.prefix(5)) { devices.choose(item) }
@@ -157,10 +159,10 @@ struct DevicesPane: View {
                     .lineLimit(1)
             }
             .accessibilityLabel(keyboard ? "Keyboard" : "Mouse")
-            .controlSize(.small).frame(maxWidth: 188)
+            .controlSize(.regular).frame(maxWidth: 178)
             Spacer()
             Circle().fill(connected == true ? Color.green : .secondary).frame(width: 7, height: 7)
-            Text(connected.map { $0 ? "On Mac" : "Away" } ?? "Unknown").foregroundStyle(detail)
+            Text(connected.map { $0 ? "On Mac" : "Away" } ?? "—").foregroundStyle(detail).lineLimit(1)
         }.frame(height: 22)
     }
 
@@ -186,7 +188,7 @@ struct DevicesPane: View {
                     } else {
                         peripheral(true, devices.keyboard, devices.pair?.keyboard)
                         peripheral(false, devices.mouse, devices.pair?.mouse)
-                        Text("Start with both devices on Mac. Only the pointer follows your keyboard to Linux.")
+                        Text("Start with both devices here. Only the pointer moves to Linux.")
                             .foregroundStyle(detail).fixedSize(horizontal: false, vertical: true)
                         Button("Link Mouse") { devices.linkMouse() }.disabled(!devices.canLink)
                     }

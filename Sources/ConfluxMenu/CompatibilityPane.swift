@@ -33,7 +33,7 @@ struct CompatibilityPane: View {
                     Text("Unsure").tag(CompatibilityOutcome.inconclusive)
                 }
             }
-            Text("Refresh reads the display. Review the model before sharing. Nothing is uploaded.")
+            Text(model.clipboard.state == .syncing ? "Copying also shares this report with Linux." : "Review the model before sharing.")
                 .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Refresh") { model.run() }

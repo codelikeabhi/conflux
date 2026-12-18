@@ -24,10 +24,10 @@ struct ClipboardPane: View {
                 pairingView
             } else if sync.state == .off && !temporary {
                 devices
-                choice("Automatic Sync", "Pair once and reconnect", "arrow.triangle.2.circlepath") {
+                choice("Automatic Sync", "Pair once for plain text", "arrow.triangle.2.circlepath") {
                     pairing.start()
                 }
-                choice("Temporary Sync", "Share for 30 minutes", "timer") { temporary = true }
+                choice("Temporary Sync", "Share text for 30 minutes", "timer") { temporary = true }
                 if !pairing.error.isEmpty { Text(pairing.error).foregroundStyle(muted).lineLimit(2) }
             } else {
                 VStack(alignment: .leading, spacing: 9) { temporaryView }
@@ -68,7 +68,7 @@ struct ClipboardPane: View {
     }
 
     private var privacy: some View {
-        Label("Unmarked passwords can sync. Pause before copying secrets.", systemImage: "lock.shield")
+        Label("Plain text can include passwords. Pause before copying secrets.", systemImage: "lock.shield")
             .foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
     }
 
