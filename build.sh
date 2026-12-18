@@ -3,7 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 swift build -c release
 out="$(swift build -c release --show-bin-path)"
-app=dist/Conflux.app
+dest="${CONFLUX_OUTPUT:-dist}"
+app="$dest/Conflux.app"
 mkdir -p "$app/Contents/MacOS"
 resources="$app/Contents/Resources"
 icons=.build/Conflux.iconset
@@ -15,7 +16,8 @@ done
 iconutil --convert icns "$icons" -o "$resources/Conflux.icns"
 cp "$icons/icon_128x128.png" "$resources/Mark.png"
 cp "$out/ConfluxMenu" "$app/Contents/MacOS/Conflux"
-cp "$out/conflux" dist/conflux
+cp "$out/conflux" "$dest/conflux"
+cp LICENSE "$resources/LICENSE"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -25,8 +27,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Conflux</string>
 <key>CFBundleIconFile</key><string>Conflux.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.5.0</string>
-<key>CFBundleVersion</key><string>14</string>
+<key>CFBundleShortVersionString</key><string>1.6.0</string>
+<key>CFBundleVersion</key><string>15</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSLocalNetworkUsageDescription</key><string>Connect to the paired Linux receiver when you start keyboard and mouse sharing.</string>

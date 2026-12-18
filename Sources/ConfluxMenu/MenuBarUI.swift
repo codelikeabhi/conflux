@@ -51,11 +51,12 @@ struct ConfluxMenu: App {
 
 final class MenuModel: ObservableObject {
     @Published var standard = UserDefaults.standard.bool(forKey: "standardDDC")
-    @Published var input: StandardInput?
-    @Published var tested: StandardProfile?
-    @Published private(set) var profile = UserDefaults.standard.data(forKey: "standardProfile")
-        .flatMap { try? JSONDecoder().decode(StandardProfile.self, from: $0) }
-    var standardReady: Bool { standard && profile != nil && input?.id == profile?.id && error == nil }
+    @Published var workspace = WorkspaceState()
+    @Published var compatibilityOutcome: CompatibilityOutcome = .notTested
+    var input: StandardInput? { workspace.input }
+    var profile: StandardProfile? { workspace.profile }
+    var tested: StandardProfile? { workspace.tested }
+    var standardReady: Bool { standard && workspace.ready && error == nil }
     @Published var snapshot: MonitorState?
     @Published var pane: MenuBarUI.Pane?
 
@@ -64,27 +65,28 @@ final class MenuModel: ObservableObject {
     }
 
     @Published var busy = false
-    @Published private(set) var feedback: String?
-    @Published private(set) var operation: String?
+    @Published var feedback: String?
+    @Published var operation: String?
     private var clearFeedback: DispatchWorkItem?
     @Published var error: String?
     let keys = KeyboardShortcutManager()
     let devices = DeviceManager()
     private var deviceChanges: AnyCancellable?
-    private var queuedSource: InputSourceManager?
+    var queuedSource: InputSourceManager?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
-    private var sleeping = false
+    var sleeping = false
     private var pending: DispatchWorkItem?
-    private var lastRefresh = Date.distantPast
-    private let queue = DispatchQueue(label: "local.conflux.io", qos: .userInitiated)
+    var lastRefresh = Date.distantPast
+    let queue = DispatchQueue(label: "local.conflux.io", qos: .userInitiated)
     private let log = Logger(subsystem: "local.conflux.monitor", category: "Menu")
 
     init() {
         keys.invoke = { [weak self] action in self?.invoke(action) }
         deviceChanges = devices.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         devices.activeMode = { [weak self] in self?.snapshot?.mode }
+        devices.monitorBusy = { [weak self] in self?.busy == true }
         devices.standardReady = { [weak self] in self?.standardReady == true }
-        devices.arrivalOnly = standard && profile?.arrivalOnly == true
+        devices.arrivalOnly = standard && workspace.profiles.first?.arrivalOnly == true
         devices.resetQueue = { [weak self] in self?.queuedSource = nil }
         devices.request = { [weak self] source in
             guard let self, !self.sleeping else { return }
@@ -134,7 +136,7 @@ final class MenuModel: ObservableObject {
                 self.pending?.cancel()
                 if self.sleeping {
                     self.snapshot = nil
-                    self.input = nil
+                    self.workspace.clearReadings()
                     self.feedback = nil
                     return
                 }
@@ -200,6 +202,14 @@ final class MenuModel: ObservableObject {
                     self.log.info("LG status complete: \(self.snapshot?.healthy == true)")
                 } catch {
                     self.snapshot = nil
+                    if action == nil, error is StandardDisplayDetected,
+                       UserDefaults.standard.object(forKey: "standardDDC") == nil {
+                        self.standard = true
+                        self.queuedSource = nil
+                        self.keys.configure([])
+                        self.runStandard()
+                        return
+                    }
                     self.error = error.localizedDescription
                 }
                 do {
@@ -231,76 +241,17 @@ final class MenuModel: ObservableObject {
         guard !busy else { return }
         devices.select(.off)
         queuedSource = nil
-        tested = nil
-        profile = nil
-        input = nil
+        workspace.reset()
+        compatibilityOutcome = .notTested
         snapshot = nil
         pane = nil
         devices.arrivalOnly = false
         standard = enabled
         keys.configure(availableShortcuts)
-        UserDefaults.standard.removeObject(forKey: "standardProfile")
         UserDefaults.standard.set(enabled, forKey: "standardDDC")
         run()
     }
 
-    func confirmTest() {
-        guard let tested, tested.id == input?.id, tested.home == input?.current, !busy else { return }
-        profile = tested
-        keys.configure(availableShortcuts)
-        UserDefaults.standard.set(try? JSONEncoder().encode(tested), forKey: "standardProfile")
-        devices.arrivalOnly = tested.arrivalOnly
-        devices.restart()
-        self.tested = nil
-    }
-
-    func runStandard(_ source: InputSourceManager? = nil, trial: StandardProfile? = nil) {
-        guard standard, !busy, !sleeping else { return }
-        let saved = profile
-        if let source {
-            guard standardReady, source == .usbC || saved?.arrivalOnly == false else { return }
-        }
-        busy = true
-        error = nil
-        operation =
-            trial != nil ? "Testing both inputs…" : source == nil ? "Reading inputs…" : "Switching inputs…"
-        queue.async { [self] in
-            let result = Result { () -> StandardInput in
-                if let trial { return try trial.test() }
-                if let source, let saved { return try saved.select(local: source == .usbC) }
-                let status = try StandardInput.status()
-                if let saved,
-                    status.id != saved.id || !status.ports.contains(saved.home)
-                        || !status.ports.contains(saved.other)
-                {
-                    throw MonitorError("Display changed. Set up the connected monitor again.")
-                }
-                return status
-            }
-            DispatchQueue.main.async { [self] in
-                self.busy = false
-                self.operation = nil
-                self.lastRefresh = Date()
-                guard !self.sleeping else { return }
-                do {
-                    self.input = try result.get()
-                    if let trial {
-                        self.tested = trial
-                    } else if self.tested?.home != self.input?.current {
-                        self.tested = nil
-                    }
-                } catch {
-                    self.input = nil
-                    self.tested = nil
-                    self.error = error.localizedDescription
-                }
-                if let next = self.queuedSource {
-                    self.queuedSource = nil
-                    self.runStandard(next)
-                }
-            }
-        }
-    }
 }
 
 struct MenuBarUI: View {
@@ -308,8 +259,9 @@ struct MenuBarUI: View {
     @ObservedObject var keys: KeyboardShortcutManager
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
-    enum Pane { case shortcuts, devices, help }
+    enum Pane { case shortcuts, devices, help, compatibility }
     private var pane: Pane? { model.pane }
+    @State private var resetTarget: Bool?
     @State private var helpTopic: HelpTopic? = .recovery
     private enum HelpTopic { case recovery, timing, inset }
 
@@ -320,7 +272,9 @@ struct MenuBarUI: View {
     private var status: String {
         if model.standard {
             if let operation = model.operation { return operation }
+            if model.workspace.issue != nil { return "Check Displays" }
             guard let input = model.input else { return "Check DDC/CI" }
+            if model.workspace.inputs.count > 1 && model.standardReady { return "\(model.workspace.inputs.count) Displays Ready" }
             if model.standardReady { return "Input  ·  " + StandardInput.label(input.current) }
             return model.tested == nil ? "Monitor Setup" : "Confirm Inputs"
         }
@@ -335,6 +289,9 @@ struct MenuBarUI: View {
         if keys.warning != nil { return "Check Keyboard Shortcuts" }
         if !snapshot.healthy { return "Incomplete DDC Response" }
         if let feedback = model.feedback { return feedback }
+        if model.devices.mode == .usb {
+            return mode == .single ? model.devices.usbStatus : "USB Follow Paused"
+        }
         if model.devices.mode == .bluetooth {
             let follow = model.devices.following
             if mode != .single { return "Bluetooth Follow Paused" }
@@ -354,30 +311,15 @@ struct MenuBarUI: View {
             // Changing the window's intrinsic height makes MenuBarExtra recenter
             // when it shrinks. Keep the same frame and swap only the middle pane.
             ZStack {
-                switch pane {
-                case .shortcuts: shortcutList
-                case .devices:
-                    VStack(alignment: .leading, spacing: 10) {
-                        paneHeader("Keyboard & Mouse")
-                        DevicesPane(
-                            devices: model.devices, busy: model.busy, mode: mode, standard: model.standard)
-                    }
-                case .help: help
-                case nil:
-                    if let problem = model.error {
-                        errorView(problem)
-                    } else if model.standard, let input = model.input {
-                        StandardPane(model: model, input: input).id(input.id)
-                    } else if let snapshot = model.snapshot {
-                        controls(snapshot)
-                    } else {
-                        Text(status).foregroundStyle(detailColor)
-                    }
+                if let target = resetTarget {
+                    resetConfirmation(target)
+                } else {
+                    content
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
-            footer.frame(height: 45)
+            footer.frame(height: 45).disabled(resetTarget != nil)
         }
         .padding(.horizontal, 18)
         .frame(width: 356, height: 396)
@@ -394,7 +336,61 @@ struct MenuBarUI: View {
         .modifier(PanelCorners())
         .controlSize(.regular)
         .onAppear { model.opened() }
-        .onDisappear { model.pane = nil }
+        .onDisappear { model.pane = nil; resetTarget = nil }
+    }
+
+    private func changeProfile(_ standard: Bool) {
+        if !model.workspace.profiles.isEmpty {
+            resetTarget = standard
+        } else {
+            model.useStandard(standard)
+        }
+    }
+
+    private func resetConfirmation(_ standard: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Reset Saved Inputs?").font(.headline)
+            Text("This removes the input settings for all displays and pauses device following. You’ll need to test both inputs again.")
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Cancel") { resetTarget = nil }
+                Spacer()
+                Button("Reset Inputs", role: .destructive) {
+                    model.useStandard(standard)
+                    resetTarget = nil
+                }.disabled(model.busy)
+            }
+        }.font(.system(size: 13))
+    }
+
+    @ViewBuilder private var content: some View {
+        switch pane {
+        case .shortcuts: shortcutList
+        case .devices:
+            VStack(alignment: .leading, spacing: 10) {
+                paneHeader("Keyboard & Mouse")
+                DevicesPane(
+                    devices: model.devices, busy: model.busy, mode: mode, standard: model.standard)
+            }
+        case .help: help
+        case .compatibility:
+            VStack(alignment: .leading, spacing: 10) {
+                paneHeader("Compatibility")
+                CompatibilityPane(model: model)
+            }.padding(.vertical, 8)
+        case nil:
+            if let problem = model.error {
+                errorView(problem)
+            } else if model.standard, model.workspace.issue != nil {
+                WorkspaceRecovery(model: model)
+            } else if model.standard, let input = model.input {
+                StandardPane(model: model, input: input).id(input.id)
+            } else if let snapshot = model.snapshot {
+                controls(snapshot)
+            } else {
+                Text(status).foregroundStyle(detailColor)
+            }
+        }
     }
 
     private func controls(_ snapshot: MonitorState) -> some View {
@@ -429,10 +425,10 @@ struct MenuBarUI: View {
                 Text("Try Again").padding(.horizontal, 16).frame(height: 32)
             }.buttonStyle(PanelButton(selected: true)).disabled(model.busy)
             Button(model.standard ? "Use LG 34U640B Controls" : "Set Up Another Monitor") {
-                model.useStandard(!model.standard)
+                changeProfile(!model.standard)
             }.disabled(model.busy)
-            if model.standard && model.profile != nil {
-                Button("Reset Input Setup") { model.useStandard(true) }.disabled(model.busy)
+            if model.standard && !model.workspace.profiles.isEmpty {
+                Button("Reset Input Setup") { changeProfile(true) }.disabled(model.busy)
             }
         }.padding(.horizontal, 16)
     }
@@ -446,7 +442,7 @@ struct MenuBarUI: View {
                 Image(systemName: "display.2").font(.title2).frame(width: 36, height: 38)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(model.standard || model.snapshot == nil ? "Conflux" : "LG UltraWide").font(
+                Text("Conflux").font(
                     .system(size: 16, weight: .semibold))
                 HStack(spacing: 6) {
                     Circle().fill(
@@ -496,9 +492,9 @@ struct MenuBarUI: View {
             }
             GlassGroup {
                 HStack(spacing: 10) {
-                    input(.usbC, device: "MacBook", icon: "laptopcomputer")
+                    input(.usbC, device: "This Mac", icon: "laptopcomputer")
                     input(
-                        .hdmi1, device: model.devices.listening ? "Linux + Input" : "Linux",
+                        .hdmi1, device: model.devices.listening ? "Linux + Input" : "Computer 2",
                         icon: "desktopcomputer"
                     )
                     .disabled(model.devices.listening && model.devices.status != .connected)
@@ -518,6 +514,7 @@ struct MenuBarUI: View {
                     width: 26)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(device).font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1).minimumScaleFactor(0.86)
                     Text(source.name).font(.system(size: 12)).foregroundStyle(detailColor)
                 }
                 Spacer(minLength: 0)
@@ -625,34 +622,48 @@ struct MenuBarUI: View {
     }
 
     private var help: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             paneHeader("Monitor Help")
-            Divider()
-            if model.standard {
-                heading("Return to This Mac")
-                Text("Choose the Mac’s input on the monitor. USB-C may appear as DisplayPort.")
-                    .foregroundStyle(detailColor)
-                heading("Missing Inputs?")
-                Text("Enable DDC/CI and use full screen.").foregroundStyle(detailColor)
-                HStack {
-                    if model.profile != nil {
-                        Button("Reset Inputs") { model.useStandard(true) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    Button { model.pane = .compatibility } label: {
+                        HStack {
+                            Label("Check Compatibility", systemImage: "checklist")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }
+                        .padding(.horizontal, 4)
                     }
-                    Button("Use LG 34U640B") { model.useStandard(false) }
-                }.disabled(model.busy)
-            } else {
-                topic(.recovery, "Return to This Mac", "On the LG, choose Input → USB-C.")
-                topic(
-                    .timing, "Linux Resolution",
-                    "HDMI 2.1   3440 × 1440 at 100 Hz\nHDMI 1.4   3440 × 1440 at 50 Hz\nPBP           1720 × 1440 at 60 Hz"
-                )
-                topic(
-                    .inset, "Picture in Picture",
-                    "Start PIP on the LG. Use Close PIP in Conflux to return to Single.")
-                Divider()
-                Button("Set Up Another Monitor") { model.useStandard(true) }.disabled(model.busy)
+                    Divider()
+                    if model.standard {
+                        heading("Return to This Mac")
+                        Text("Choose the Mac’s input on the monitor. USB-C may appear as DisplayPort.")
+                            .foregroundStyle(detailColor)
+                        heading("Missing Inputs?")
+                        Text("Enable DDC/CI and use full screen.").foregroundStyle(detailColor)
+                        HStack {
+                            if !model.workspace.profiles.isEmpty {
+                                Button("Reset Inputs") { changeProfile(true) }
+                            }
+                            Button("Use LG 34U640B") { changeProfile(false) }
+                        }.disabled(model.busy)
+                    } else {
+                        topic(.recovery, "Return to This Mac", "On the LG, choose Input → USB-C.")
+                        topic(
+                            .timing, "HDMI Resolution",
+                            "HDMI 2.1   3440 × 1440 at 100 Hz\nHDMI 1.4   3440 × 1440 at 50 Hz\nPBP           1720 × 1440 at 60 Hz"
+                        )
+                        topic(
+                            .inset, "Picture in Picture",
+                            "Start PIP on the LG. Use Close PIP in Conflux to return to Single.")
+                        Divider()
+                        Button("Set Up Another Monitor") { changeProfile(true) }.disabled(model.busy)
+                    }
+                    LaunchAtLoginToggle()
+                }.padding(.vertical, 2)
             }
         }
+        .padding(.vertical, 8)
         .font(.system(size: 13))
     }
 

@@ -17,8 +17,10 @@ struct DevicesPane: View {
                     choice in
                     Button {
                         devices.select(choice)
+                        if choice == .off { devices.sample() }
                     } label: {
                         Text(choice.rawValue).font(.system(size: 13, weight: .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.92)
                             .frame(maxWidth: .infinity, minHeight: 28)
                     }.buttonStyle(PanelButton(selected: devices.mode == choice))
                 }
@@ -28,6 +30,8 @@ struct DevicesPane: View {
                 in: RoundedRectangle(cornerRadius: PanelButton.radius + 3, style: .continuous))
             if devices.mode == .network {
                 network
+            } else if devices.mode == .usb {
+                usb
             } else {
                 peripheral(true, devices.keyboard, devices.pair?.keyboard)
                 peripheral(false, devices.mouse, devices.pair?.mouse)
@@ -38,7 +42,80 @@ struct DevicesPane: View {
         }
         .font(.system(size: 12))
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear { devices.sample() }
+        .onAppear { if devices.mode != .usb { devices.sample() } }
+    }
+
+    private var usb: some View {
+        let learned = !devices.usbChoices.isEmpty
+        let group = learned ? devices.usbChoices : devices.usbGroup
+        let ready = standard ? devices.standardReady?() == true : mode == .single
+        let hint =
+            standard ? "Finish monitor setup to enable USB Follow." : "Choose Single to use USB Follow."
+        return VStack(alignment: .leading, spacing: 10) {
+            if let learning = devices.usbLearning {
+                Label(
+                    learning.waitingForReturn ? "Return to This Mac" : "Switch to the Other Computer",
+                    systemImage: "arrow.left.arrow.right"
+                ).fontWeight(.semibold)
+                Text(
+                    learning.waitingForReturn
+                        ? "Press once to return if still away. Wait for the group to reconnect."
+                        : "Press the USB switch and wait 8 seconds. The display stays here."
+                )
+                .foregroundStyle(detail)
+                Button("Cancel") { devices.stopUSB() }
+            } else if group.isEmpty {
+                Label("USB Switch Follow", systemImage: "cable.connector").fontWeight(.semibold)
+                Text(
+                    devices.message
+                        ?? "Connect the switch to this Mac. Eject any storage on the switch before you begin."
+                )
+                .foregroundStyle(detail)
+                Button("Learn Switch") { devices.learnUSB() }
+                    .buttonStyle(PanelButton(selected: true, padded: true))
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(group) { item in
+                            HStack {
+                                Label(item.name, systemImage: "cable.connector").lineLimit(1)
+                                Spacer()
+                                if group.filter({ $0.name == item.name }).count > 1 {
+                                    Text(item.port).font(.system(size: 11, design: .monospaced))
+                                        .foregroundStyle(detail)
+                                }
+                            }.frame(height: 19)
+                        }
+                    }
+                }
+                .frame(height: CGFloat(min(3, group.count)) * 22)
+                if devices.usbEnabled {
+                    Text(ready ? devices.usbStatus : hint).foregroundStyle(detail)
+                    HStack {
+                        Button("Pause") { devices.stopUSB() }
+                        Spacer()
+                        Button("Forget Group") { devices.stopUSB(forget: true) }
+                    }
+                } else {
+                    Text(
+                        devices.message
+                            ?? (!ready
+                                ? hint
+                                : devices.arrivalOnly
+                                    ? "The display follows this group back to this Mac."
+                                    : "Check the group. Unplugging all these devices can also switch the display.")
+                    )
+                    .foregroundStyle(detail)
+                    HStack {
+                        Button(learned ? "Cancel" : "Forget Group") { devices.stopUSB(forget: !learned) }
+                        Spacer()
+                        Button("Enable USB Follow") { devices.enableUSB() }
+                            .buttonStyle(PanelButton(selected: ready, padded: true))
+                            .disabled(!ready || busy)
+                    }
+                }
+            }
+        }.font(.system(size: 13))
     }
 
     private var bluetoothHint: String {

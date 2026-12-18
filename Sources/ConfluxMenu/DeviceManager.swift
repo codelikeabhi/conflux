@@ -7,10 +7,34 @@ final class DeviceManager: ObservableObject {
     enum Mode: String, CaseIterable {
         case off = "Off"
         case bluetooth = "Bluetooth"
+        case usb = "USB"
         case network = "Network"
     }
     @Published private(set) var mode: Mode =
-        UserDefaults.standard.bool(forKey: "followBluetooth") ? .bluetooth : .off
+        UserDefaults.standard.bool(forKey: "followBluetooth")
+        ? .bluetooth : (UserDefaults.standard.bool(forKey: "followUSB") ? .usb : .off)
+    @Published private(set) var usbGroup: [USBDevice] =
+        UserDefaults.standard.data(forKey: "usbGroup").flatMap {
+            try? JSONDecoder().decode([USBDevice].self, from: $0)
+        } ?? []
+    @Published private(set) var usbLearning: USBLearning?
+    @Published private(set) var usbChoices = [USBDevice]()
+    private var usbFollow = USBFollow()
+    private var usbGeneration = 0
+    private(set) var usbWriteGuard: (() -> Bool)?
+    @Published private(set) var usbEnabled = UserDefaults.standard.bool(forKey: "followUSB")
+    var usbStatus: String {
+        if usbLearning != nil { return "Learning USB Switch" }
+        guard usbEnabled else { return "Set Up USB Follow" }
+        if usbFollow.partial { return "Waiting for All USB Devices" }
+        if usbFollow.checking { return "Checking USB Device…" }
+        if usbFollow.waitingForMonitor { return "Waiting for Monitor" }
+        switch usbFollow.state {
+        case .waiting: return "Connect USB Group"
+        case .ready: return "USB Follow Ready"
+        case .away: return "USB Group Away"
+        }
+    }
     @Published private(set) var pair: BluetoothPair?
     @Published private(set) var available: [Peripheral] = []
     @Published private(set) var keyboard = saved("keyboard")
@@ -42,6 +66,7 @@ final class DeviceManager: ObservableObject {
     var request: ((InputSourceManager) -> Void)?
     var resetQueue: (() -> Void)?
     var activeMode: (() -> DisplayModeManager?)?
+    var monitorBusy: (() -> Bool)?
     var standardReady: (() -> Bool)?
     var arrivalOnly = false
     var host: String {
@@ -56,6 +81,7 @@ final class DeviceManager: ObservableObject {
     private var switched = false
 
     init() {
+        if mode != .usb || usbGroup.isEmpty { usbEnabled = false }
         server.onChange = { [weak self] status in
             guard let self else { return }
             self.status = status
@@ -73,12 +99,18 @@ final class DeviceManager: ObservableObject {
         stopListening()
         message = nil
         mode = new
+        usbChoices = []
+        usbEnabled = false
+        UserDefaults.standard.set(false, forKey: "followUSB")
         UserDefaults.standard.set(new == .bluetooth, forKey: "followBluetooth")
         restart()
     }
 
     func sleep() {
         asleep = true
+        usbGeneration += 1
+        usbLearning = nil
+        usbFollow = USBFollow()
         check?.cancel()
         check = nil
         observer = nil
@@ -88,11 +120,15 @@ final class DeviceManager: ObservableObject {
 
     func restart() {
         asleep = false
+        usbGeneration += 1
         check?.cancel()
         check = nil
         observer = nil
         confirmation?.cancel()
         following = BluetoothFollow()
+        usbLearning = nil
+        usbFollow = USBFollow()
+        if mode == .usb, usbEnabled { startUSBCheck() }
         if mode == .bluetooth {
             log.info("Bluetooth follow enabled")
             observer = BluetoothObserver { [weak self] in self?.sample() }
@@ -106,6 +142,100 @@ final class DeviceManager: ObservableObject {
         } else {
             log.info("Bluetooth follow disabled")
         }
+    }
+
+    func learnUSB() {
+        guard mode == .usb, !asleep, !usbEnabled else { return }
+        message = nil
+        usbChoices = []
+        guard let devices = USBDevice.available(), !devices.isEmpty else {
+            message = "No USB devices found. Connect the switch to this Mac and retry."
+            return
+        }
+        usbLearning = USBLearning(devices: devices, at: ProcessInfo.processInfo.systemUptime)
+        startUSBCheck()
+    }
+
+    func enableUSB() {
+        let group = usbChoices.isEmpty ? usbGroup : usbChoices
+        guard mode == .usb, !asleep, usbLearning == nil, !group.isEmpty else { return }
+        guard let devices = USBDevice.available(),
+            Set(group.map(\.id)).isSubset(of: devices.map(\.id))
+        else {
+            message = "Reconnect the group to the same USB ports."
+            return
+        }
+        usbGroup = group
+        usbChoices = []
+        usbEnabled = true
+        message = nil
+        UserDefaults.standard.set(try? JSONEncoder().encode(group), forKey: "usbGroup")
+        UserDefaults.standard.set(true, forKey: "followUSB")
+        restart()
+    }
+
+    func stopUSB(forget: Bool = false) {
+        guard mode == .usb else { return }
+        resetQueue?()
+        usbEnabled = false
+        UserDefaults.standard.set(false, forKey: "followUSB")
+        if forget {
+            usbGroup = []
+            UserDefaults.standard.removeObject(forKey: "usbGroup")
+        }
+        usbChoices = []
+        message = nil
+        restart()
+    }
+
+    private func startUSBCheck() {
+        // Only read local IOKit metadata, never poll the display. Limit the
+        // faster learning interval to one minute after an explicit request.
+        check?.cancel()
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(
+            deadline: .now(), repeating: usbLearning == nil ? 1 : 0.5, leeway: .milliseconds(80))
+        timer.setEventHandler { [weak self] in self?.sampleUSB() }
+        check = timer
+        timer.resume()
+    }
+
+    private func sampleUSB() {
+        guard mode == .usb, !asleep else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let devices = USBDevice.available()
+        if var learning = usbLearning {
+            if let result = learning.sample(devices, at: now) {
+                check?.cancel()
+                check = nil
+                usbLearning = nil
+                usbChoices = result
+                if result.isEmpty { message = "No complete switch detected. Try again." }
+            } else if learning != usbLearning {
+                usbLearning = learning
+            }
+            return
+        }
+        guard usbEnabled else { return }
+        let previous = usbStatus
+        let ready = activeMode?() == .single || standardReady?() == true
+        let source = usbFollow.update(
+            group: usbGroup, devices: ready ? devices : nil, at: now,
+            arrivalOnly: arrivalOnly, monitorBusy: monitorBusy?() == true)
+        if usbStatus != previous { objectWillChange.send() }
+        guard let source, let devices else { return }
+        // The workspace captures this guard synchronously and checks it on
+        // the main queue before each screen. Manual requests stay independent.
+        let expected = devices.map(\.id)
+        let generation = usbGeneration
+        usbWriteGuard = { [weak self] in
+            guard let self, self.usbGeneration == generation, self.usbEnabled,
+                self.mode == .usb, !self.asleep, let current = USBDevice.available()
+            else { return false }
+            return current.map(\.id) == expected
+        }
+        defer { usbWriteGuard = nil }
+        request?(source)
     }
 
     func sample() {

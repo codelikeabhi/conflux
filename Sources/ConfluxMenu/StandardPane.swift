@@ -11,11 +11,15 @@ struct StandardPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let profile = model.profile {
-                Text("Input").font(.headline)
-                GlassGroup {
-                    HStack(spacing: 10) {
-                        port("This Mac", profile.home, .usbC)
-                        if !profile.arrivalOnly { port("Other Computer", profile.other, .hdmi1) }
+                if model.workspace.inputs.count > 1 {
+                    WorkspaceControls(model: model, arrivalOnly: profile.arrivalOnly)
+                } else {
+                    Text("Input").font(.headline)
+                    GlassGroup {
+                        HStack(spacing: 10) {
+                            port("This Mac", profile.home, .usbC)
+                            if !profile.arrivalOnly { port("Other Computer", profile.other, .hdmi1) }
+                        }
                     }
                 }
                 Divider()
@@ -24,10 +28,10 @@ struct StandardPane: View {
                 } label: {
                     HStack {
                         Label(
-                            model.devices.mode == .bluetooth ? "Bluetooth" : "Set Up Bluetooth",
+                            model.devices.mode == .off ? "Set Up Devices" : model.devices.mode.rawValue,
                             systemImage: "keyboard")
                         Spacer()
-                        if model.devices.mode == .bluetooth {
+                        if model.devices.mode != .off {
                             Text(profile.arrivalOnly ? "On Arrival" : "Two Computers")
                                 .foregroundStyle(.secondary)
                         }
@@ -35,12 +39,15 @@ struct StandardPane: View {
                     }.padding(.horizontal, 4)
                 }
             } else if model.tested != nil {
-                Text("Did you see both screens?").font(.headline)
+                Text("Did both inputs appear on \(input.modelName)?").font(.headline)
                 Text(
                     "Save only if the other computer appeared, then this Mac returned."
                 )
                 HStack {
-                    Button("Cancel") { model.tested = nil }
+                    Button("Cancel") {
+                        model.workspace.tested = nil
+                        model.compatibilityOutcome = .inconclusive
+                    }
                     Spacer()
                     Button("Save Inputs") { model.confirmTest() }.buttonStyle(
                         PanelButton(selected: true, padded: true))
@@ -54,7 +61,16 @@ struct StandardPane: View {
     private var setup: some View {
         let canTest = input.ports.contains(target) && target != input.current
         let detail = Color(white: scheme == .dark ? 0.84 : 0.29)
-        return VStack(spacing: 14) {
+        let prior = model.workspace.profiles
+        return VStack(spacing: 10) {
+            if model.workspace.inputs.count > 1 {
+                HStack {
+                    Text(input.modelName).fontWeight(.semibold).lineLimit(1)
+                    Spacer()
+                    Text("Display \(prior.count + 1) of \(model.workspace.inputs.count)").foregroundStyle(
+                        detail)
+                }
+            }
             VStack(spacing: 0) {
                 HStack {
                     rowTitle("This Mac", "laptopcomputer")
@@ -79,7 +95,7 @@ struct StandardPane: View {
             }
             .padding(.horizontal, 12)
             .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: PanelButton.radius))
-            Toggle(isOn: $arrival) {
+            Toggle(isOn: prior.first.map { .constant($0.arrivalOnly) } ?? $arrival) {
                 HStack {
                     Text("Arrival Mode").fontWeight(.medium)
                     Spacer()
@@ -87,17 +103,22 @@ struct StandardPane: View {
                 }
             }
             .toggleStyle(.switch)
+            .disabled(!prior.isEmpty)
             .help("Each computer selects its own input when both devices arrive.")
             .padding(.horizontal, 4)
             VStack(spacing: 10) {
-                Text(canTest
-                    ? "The test switches away and back. If needed, return via the monitor’s Input menu."
-                    : "Show this Mac full screen, then choose the other computer’s input.")
-                    .foregroundStyle(detail).multilineTextAlignment(.center)
-                    .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 34)
+                Text(
+                    canTest
+                        ? "The test switches away and back. If needed, return via the monitor’s Input menu."
+                        : "Show this Mac full screen, then choose the other computer’s input."
+                )
+                .foregroundStyle(detail).multilineTextAlignment(.center)
+                .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 34)
                 Button {
-                    if let route = try? input.profile(other: target, arrivalOnly: arrival) {
+                    if let route = try? input.profile(
+                        other: target, arrivalOnly: prior.first?.arrivalOnly ?? arrival)
+                    {
                         model.runStandard(trial: route)
                     }
                 } label: {
