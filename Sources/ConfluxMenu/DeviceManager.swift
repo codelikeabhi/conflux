@@ -78,6 +78,7 @@ final class DeviceManager: ObservableObject {
     private var confirmation: DispatchWorkItem?
     private var asleep = false
     private let server = SharingServer()
+    let receiver = PointerReceiver()
     private var switched = false
     @Published private(set) var link = LinkedPointer()
     var pointerReceiver: Bool { server.pointerReceiver }
@@ -120,6 +121,7 @@ final class DeviceManager: ObservableObject {
 
     init() {
         if mode != .usb || usbGroup.isEmpty { usbEnabled = false }
+        receiver.onChange = { [weak self] in self?.objectWillChange.send() }
         server.onKeyboardChange = { [weak self] in self?.checkLink() }
         server.onChange = { [weak self] status in
             guard let self else { return }
@@ -333,6 +335,7 @@ final class DeviceManager: ObservableObject {
     }
 
     func stopListening() {
+        receiver.stop()
         stopSending()
         server.stop()
         listening = false
@@ -351,7 +354,7 @@ final class DeviceManager: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self, weak screen] in
             guard let self, let screen, self.window === screen else { return }
             guard screen.isKeyWindow, NSApp.isActive else {
-                self.message = "Couldn’t focus the Linux window."
+                self.message = "Couldn’t focus the sharing window."
                 self.stopSending()
                 return
             }

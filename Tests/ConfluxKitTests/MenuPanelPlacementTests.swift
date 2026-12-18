@@ -57,3 +57,23 @@ final class MenuPanelPlacementTests: XCTestCase {
         XCTAssertNil(origin(detached, pbp, 600, CGRect(x: 0, y: 0, width: 300, height: 900)))
     }
 }
+
+final class SelectorPlacementTests: XCTestCase {
+    func testMenuStaysInsidePanelAndClearOfField() {
+        let panel = CGRect(x: 0, y: 0, width: 356, height: 396)
+        for count in [1, 2, 5, 6, 40] {
+            for y in stride(from: 70, to: 325, by: 5) {
+                for anchor in [CGRect(x: 30, y: y, width: 296, height: 30),
+                               CGRect(x: 270, y: y, width: 68, height: 30)] {
+                    let menu = SelectorPlacement.frame(anchor: anchor, panel: panel.size, count: count)
+                    XCTAssertTrue(panel.insetBy(dx: 18, dy: 9).contains(menu))
+                    XCTAssertFalse(menu.intersects(anchor))
+                    XCTAssertEqual(menu.maxX, anchor.maxX)
+                    let rows = (menu.height - 2 * SelectorPlacement.padding) / SelectorPlacement.rowHeight
+                    XCTAssertEqual(rows, rows.rounded())
+                    XCTAssertTrue((1...min(count, 6)).contains(Int(rows)))
+                }
+            }
+        }
+    }
+}

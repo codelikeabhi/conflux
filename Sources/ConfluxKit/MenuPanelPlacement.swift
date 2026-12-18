@@ -32,3 +32,22 @@ public enum MenuPanelPlacement {
         return aligned || native ? nil : origin
     }
 }
+
+/// In-panel menus use SwiftUI's top-down coordinates. Keep the field visible
+/// and scroll whole rows when neither side can fit every option.
+public enum SelectorPlacement {
+    public static let rowHeight: CGFloat = 35
+    public static let padding: CGFloat = 6
+
+    public static func frame(anchor: CGRect, panel: CGSize, count: Int) -> CGRect {
+        let gap: CGFloat = 5
+        let above = anchor.minY - gap - 9
+        let below = panel.height - anchor.maxY - gap - 9
+        let rows = min(count, 6, max(1, Int((max(above, below) - 2 * padding) / rowHeight)))
+        let height = CGFloat(rows) * rowHeight + 2 * padding
+        let width = min(panel.width - 36, max(204, anchor.width))
+        let x = min(max(18, anchor.minX), panel.width - width - 18)
+        let y = below >= height ? anchor.maxY + gap : anchor.minY - height - gap
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+}

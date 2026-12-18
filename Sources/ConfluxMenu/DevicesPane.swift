@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DevicesPane: View {
     @ObservedObject var devices: DeviceManager
+    @State private var receiving = false
     let busy: Bool
     let mode: DisplayModeManager?
     var standard = false
@@ -43,15 +44,19 @@ struct DevicesPane: View {
     @ViewBuilder private var detailPane: some View {
         switch devices.mode {
         case .network:
-            network
+            if receiving || devices.receiver.running {
+                ReceivePointerPane(devices: devices, receiver: devices.receiver) { receiving = false }
+            } else {
+                network
+            }
         case .usb:
             usb
         case .off, .bluetooth:
             VStack(alignment: .leading, spacing: 14) {
                 PanelRows {
-                    peripheral(true, devices.keyboard, devices.pair?.keyboard).frame(height: 49)
+                    deviceRow(true, devices.pair?.keyboard)
                     Divider()
-                    peripheral(false, devices.mouse, devices.pair?.mouse).frame(height: 49)
+                    deviceRow(false, devices.pair?.mouse)
                 }
                 Text(devices.mode == .off ? "Switch inputs manually." : bluetoothHint)
                     .foregroundStyle(detail).fixedSize(horizontal: false, vertical: true)
@@ -106,50 +111,81 @@ struct DevicesPane: View {
                     hint: devices.message ?? "Connect the switch to this Mac. Eject any storage on the switch before you start.",
                     learning: false)
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach(group) { item in
-                            HStack {
-                                Label(item.name, systemImage: "cable.connector.horizontal").lineLimit(1)
-                                Spacer()
-                                if group.filter({ $0.name == item.name }).count > 1 {
-                                    Text(item.port).font(.system(size: 11, design: .monospaced))
-                                        .foregroundStyle(detail)
-                                }
-                            }.frame(height: 25)
-                        }
-                    }
-                }
-                .frame(height: CGFloat(min(3, group.count)) * 28)
-                if devices.usbEnabled {
-                    Text(ready ? devices.usbStatus : hint).foregroundStyle(detail)
-                    Spacer(minLength: 0)
-                    HStack {
-                        Button("Pause") { devices.stopUSB() }
-                        Spacer()
-                        Button("Forget Group") { devices.stopUSB(forget: true) }
-                    }
-                } else {
-                    Text(
-                        devices.message
-                            ?? (!ready
-                                ? hint
-                                : devices.arrivalOnly
-                                    ? "The display follows this group back to this Mac."
-                                    : "Check the group. Unplugging all these devices can also switch the display.")
-                    )
+                let guidance = devices.usbEnabled
+                    ? (ready ? devices.usbStatus : hint)
+                    : devices.message ?? (!ready ? hint : devices.arrivalOnly
+                        ? "Return this group to switch back to this Mac."
+                        : "Check these devices. Unplugging the whole group can also switch the display.")
+                usbRows(group)
+                Text(guidance)
                     .foregroundStyle(detail)
-                    Spacer(minLength: 0)
-                    HStack {
-                        Button(learned ? "Cancel" : "Forget Group") { devices.stopUSB(forget: !learned) }
-                        Spacer()
-                        Button("Enable USB Follow") { devices.enableUSB() }
-                            .buttonStyle(PanelButton(selected: ready, padded: true))
-                            .disabled(!ready || busy)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 30)
+                HStack(spacing: 10) {
+                    Button {
+                        devices.stopUSB(forget: !learned)
+                    } label: {
+                        Text(learned ? "Cancel" : "Forget Group")
+                            .fontWeight(.medium).frame(maxWidth: .infinity, minHeight: 37)
+                    }.buttonStyle(PanelButton(tile: true))
+                    let available = devices.usbEnabled || (ready && !busy)
+                    Button {
+                        if devices.usbEnabled { devices.stopUSB() } else { devices.enableUSB() }
+                    } label: {
+                        Text(devices.usbEnabled ? "Pause" : "Enable USB Follow")
+                            .fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 37)
                     }
+                    .buttonStyle(PanelButton(selected: available && !devices.usbEnabled, tile: true))
+                    .disabled(!available).opacity(available ? 1 : 0.55)
                 }
             }
         }.font(.system(size: 13))
+    }
+
+    private func usbRows(_ group: [USBDevice]) -> some View {
+        let rowHeight: CGFloat = group.count < 3 ? 44 : 36
+        let rows = VStack(spacing: 0) {
+            ForEach(group) { item in
+                HStack(spacing: 10) {
+                    Image(systemName: usbIcon(item.name)).font(.system(size: 16))
+                        .foregroundStyle(Color.accentColor).frame(width: 22)
+                        .accessibilityHidden(true)
+                    Text(item.name).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 0)
+                    if group.filter({ $0.name == item.name }).count > 1 {
+                        Text(item.port).font(.system(size: 11, design: .monospaced)).foregroundStyle(detail)
+                    }
+                }.frame(height: rowHeight).help(item.name + " · " + item.port)
+                if item.id != group.last?.id { Divider().padding(.leading, 32) }
+            }
+        }
+        return VStack(alignment: .leading, spacing: 0) {
+            if group.count < 3 {
+                Text(learnedTitle(group.count))
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(detail)
+                    .padding(.bottom, 7)
+            }
+            PanelRows {
+                if group.count > 3 {
+                    ScrollView { rows }.frame(height: 110)
+                } else { rows }
+            }
+        }.frame(maxHeight: .infinity)
+    }
+
+    private func learnedTitle(_ count: Int) -> String {
+        let label = devices.usbChoices.isEmpty ? "Saved" : "Detected"
+        return count == 1 ? "1 Device " + label : "\(count) Devices " + label
+    }
+
+    // Icons are presentation only. The switch still matches hardware IDs.
+    private func usbIcon(_ name: String) -> String {
+        let value = name.lowercased()
+        if value.contains("keyboard") { return "keyboard" }
+        if value.contains("mouse") { return "computermouse" }
+        if value.contains("hub") { return "point.3.connected.trianglepath.dotted" }
+        return "cable.connector.horizontal"
     }
 
     private var bluetoothHint: String {
@@ -175,28 +211,31 @@ struct DevicesPane: View {
             "Switch the devices about 3 seconds apart."
     }
 
-    private func peripheral(_ keyboard: Bool, _ selected: Peripheral?, _ connected: Bool?) -> some View {
+    private func deviceRow(_ keyboard: Bool, _ connected: Bool?) -> some View {
+        VStack(spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: keyboard ? "keyboard" : "computermouse")
+                    .frame(width: 18).foregroundStyle(Color.accentColor).accessibilityHidden(true)
+                Text(keyboard ? "Keyboard" : "Mouse").fontWeight(.semibold)
+                Spacer()
+                if let connected {
+                    Circle().fill(connected ? Color.green : .secondary).frame(width: 7, height: 7)
+                    Text(connected ? "On Mac" : "Away").foregroundStyle(detail)
+                }
+            }
+            DeviceSelector(devices: devices, keyboard: keyboard)
+        }.padding(.vertical, 10)
+    }
+
+    private func peripheral(_ keyboard: Bool, _ connected: Bool?) -> some View {
         let icon = keyboard ? "keyboard" : "computermouse"
-        let options = devices.available.filter { item in
-            item.keyboard == keyboard && devices.available.filter({ $0.id == item.id }).count == 1
-        }
         return HStack(spacing: 8) {
             Image(systemName: icon).font(.system(size: 15)).frame(width: 20).foregroundStyle(Color.accentColor)
-            Menu {
-                ForEach(options) { item in
-                    Button(item.name + " · " + item.id.prefix(5)) { devices.choose(item) }
-                }
-                Button("Refresh Devices") { devices.sample() }
-            } label: {
-                Text(selected?.name ?? (keyboard ? "Choose Keyboard" : "Choose Mouse"))
-                    .lineLimit(1)
-            }
-            .accessibilityLabel(keyboard ? "Keyboard" : "Mouse")
-            .controlSize(.regular).frame(maxWidth: 176, alignment: .leading)
+            DeviceSelector(devices: devices, keyboard: keyboard).frame(maxWidth: 180)
             Spacer()
             Circle().fill(connected == true ? Color.green : .secondary).frame(width: 7, height: 7)
             Text(connected.map { $0 ? "On Mac" : "Away" } ?? "—").foregroundStyle(detail).lineLimit(1)
-        }.frame(height: 22)
+        }.frame(height: 30)
     }
 
     private var network: some View {
@@ -210,35 +249,35 @@ struct DevicesPane: View {
                 }
                 if devices.status != .connected {
                     Text("\(devices.host)  ·  TCP 24800").lineLimit(1).truncationMode(.middle)
-                    Text("Match this fingerprint on Linux").foregroundStyle(detail)
+                    Text("Verify on the other computer").foregroundStyle(detail)
                     Text(String(local.fingerprint.prefix(32)) + "\n" + String(local.fingerprint.suffix(32)))
                         .font(.system(size: 14, weight: .medium, design: .monospaced)).textSelection(.enabled)
                 }
                 if devices.pointerReceiver {
                     if devices.link.armed {
-                        Label("Switch your keyboard to Linux", systemImage: "keyboard")
+                        Label("Switch your keyboard to the receiver", systemImage: "keyboard")
                         Button("Cancel Link") { devices.stopSending() }
                     } else {
-                        peripheral(true, devices.keyboard, devices.pair?.keyboard)
-                        peripheral(false, devices.mouse, devices.pair?.mouse)
-                        Text("Start with both devices here. Only the pointer moves to Linux.")
+                        peripheral(true, devices.pair?.keyboard)
+                        peripheral(false, devices.pair?.mouse)
+                        Text("Start with both devices here. Only the pointer moves.")
                             .foregroundStyle(detail).fixedSize(horizontal: false, vertical: true)
                         Button("Link Mouse") { devices.linkMouse() }.disabled(!devices.canLink)
                     }
                 } else if devices.status == .connected {
                     HStack {
-                        Button("Send to Linux") { devices.begin() }
+                        Button("Send Input") { devices.begin() }
                             .disabled(busy || (mode == nil && devices.standardReady?() != true))
                         Spacer()
                         Text("⌃ Esc to return").foregroundStyle(detail)
                     }
                 } else {
-                    Text("Connect from Conflux or Deskflow on Linux.")
+                    Text("Connect from Conflux or Deskflow.")
                         .foregroundStyle(detail)
                 }
             } else {
                 HStack {
-                    Text("Linux SHA-256 Fingerprint").font(.system(size: 13, weight: .semibold))
+                    Text("Receiver SHA-256 Fingerprint").font(.system(size: 13, weight: .semibold))
                     Spacer()
                     Button("Paste") {
                         if let text = NSPasteboard.general.string(forType: .string),
@@ -247,7 +286,7 @@ struct DevicesPane: View {
                             devices.pin = pin
                             devices.message = nil
                         } else {
-                            devices.message = "Copy all 64 digits from Linux."
+                            devices.message = "Copy all 64 digits from the receiver."
                         }
                     }
                 }
@@ -261,11 +300,15 @@ struct DevicesPane: View {
                         .disabled(SharingIdentity.normalize(devices.pin) == nil)
                         .opacity(SharingIdentity.normalize(devices.pin) == nil ? 0.62 : 1)
                     Spacer()
-                    Button("Forget") {
-                        devices.pin = ""
-                        devices.message = nil
-                        UserDefaults.standard.removeObject(forKey: "receiverPin")
-                    }.disabled(devices.pin.isEmpty)
+                    PanelSelector(label: "Network Options", value: "Options",
+                        items: [PanelOption(title: "Receive Mouse…", icon: "computermouse") {
+                            devices.receiver.prepare()
+                            receiving = true
+                        }] + (devices.pin.isEmpty ? [] : [PanelOption(title: "Forget Receiver", icon: "trash") {
+                            devices.pin = ""
+                            devices.message = nil
+                            UserDefaults.standard.removeObject(forKey: "receiverPin")
+                        }])).frame(width: 100)
                 }
             }
             if devices.listening, let problem = devices.message {
@@ -276,7 +319,7 @@ struct DevicesPane: View {
 
     private var pinHint: String {
         if devices.pin.isEmpty {
-            return "Paste the fingerprint from the Linux receiver."
+            return "Paste the fingerprint from the receiver."
         }
         if SharingIdentity.normalize(devices.pin) != nil {
             return "Check both lines before starting."
@@ -323,7 +366,7 @@ struct FingerprintField: View {
                     lineWidth: editingPin ? 2 : 1
                 ).allowsHitTesting(false)
             )
-            .accessibilityLabel("Linux SHA-256 Certificate Fingerprint")
-            .accessibilityHint("Enter the 64 hexadecimal digits shown on Linux.")
+            .accessibilityLabel("Receiver SHA-256 Certificate Fingerprint")
+            .accessibilityHint("Enter the 64 hexadecimal digits shown on the receiver.")
     }
 }

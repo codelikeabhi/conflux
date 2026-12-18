@@ -22,14 +22,11 @@ struct WorkspaceControls: View {
             HStack {
                 Text("This Mac").fontWeight(.semibold)
                 Spacer()
-                Picker(
-                    "This Mac",
-                    selection: Binding(
-                        get: { model.workspace.desk.workIsLocal }, set: model.changeWorkComputer)
-                ) {
-                    Text("Work").tag(true)
-                    Text("Personal").tag(false)
-                }.labelsHidden().fixedSize()
+                let work = model.workspace.desk.workIsLocal
+                PanelSelector(label: "This Mac", value: work ? "Work" : "Personal", items: [
+                    PanelOption(title: "Work", selected: work) { model.changeWorkComputer(true) },
+                    PanelOption(title: "Personal", selected: !work) { model.changeWorkComputer(false) }
+                ]).frame(width: 121)
             }
             GlassGroup {
                 HStack(spacing: 6) {

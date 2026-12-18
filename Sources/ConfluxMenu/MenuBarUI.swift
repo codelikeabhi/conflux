@@ -36,7 +36,9 @@ struct ConfluxMenu: App {
                 .background(MenuPanelAnchor())
         } label: {
             Group {
-                if model.devices.window != nil {
+                if model.devices.receiver.running {
+                    Image(systemName: "computermouse.fill")
+                } else if model.devices.window != nil {
                     Image(systemName: "keyboard.fill")
                 } else if model.clipboard.state == .syncing && !model.clipboard.paired {
                     Image(systemName: "doc.on.clipboard.fill")
@@ -83,6 +85,7 @@ final class MenuModel: ObservableObject {
     private func clipboardAvailability(_ key: String, blocked: Bool) {
         if blocked {
             clipboardBlocks.insert(key)
+            if devices.receiver.running { devices.receiver.stop("Session ended.") }
             pairing.cancel()
             clipboard.suspend()
         } else {
@@ -346,13 +349,14 @@ struct MenuBarUI: View {
         var nested: Bool { self == .windows || self == .compatibility }
         var subtitle: String {
             switch self {
-            case .clipboard: return "Conflux  ·  Mac ↔ Linux"
+            case .clipboard: return "Conflux  ·  Plain Text"
             case .windows, .compatibility: return "Conflux  ·  Help & Settings"
             default: return "Conflux"
             }
         }
     }
     private var pane: Pane? { model.pane }
+    @StateObject private var options = PanelOptions()
     @State private var resetTarget: Bool?
     @State private var helpTopic: HelpTopic?
     private enum HelpTopic { case recovery, timing, inset, missing }
@@ -362,6 +366,7 @@ struct MenuBarUI: View {
     }
     private var mode: DisplayModeManager? { model.snapshot?.mode }
     private var status: String {
+        if model.devices.receiver.running { return "Mouse Receiver On" }
         if model.devices.link.armed { return "Mouse Link Ready" }
         if model.standard {
             if let operation = model.operation { return operation }
@@ -377,7 +382,7 @@ struct MenuBarUI: View {
         if let operation = model.operation { return operation }
         if model.devices.listening {
             return model.devices.status == .connected
-                ? "Linux Connected" : "Waiting for Linux"
+                ? "Peer Connected" : "Waiting for Peer"
         }
         if keys.warning != nil { return "Check Keyboard Shortcuts" }
         if !snapshot.healthy { return "Incomplete DDC Response" }
@@ -434,8 +439,17 @@ struct MenuBarUI: View {
         .buttonStyle(PanelButton(tile: true, padded: true))
         .modifier(PanelCorners())
         .controlSize(.regular)
+        .disabled(options.list != nil)
+        .allowsHitTesting(options.list == nil)
+        .accessibilityHidden(options.list != nil)
+        .overlay {
+            if let list = options.list { PanelOptionsOverlay(options: options, list: list) }
+        }
+        .coordinateSpace(name: "panel")
+        .environmentObject(options)
+        .onChange(of: model.pane) { _ in options.list = nil }
         .onAppear { model.opened() }
-        .onDisappear { model.pane = nil; resetTarget = nil }
+        .onDisappear { model.pane = nil; resetTarget = nil; options.list = nil }
     }
 
     private func changeProfile(_ standard: Bool) {
@@ -600,7 +614,7 @@ struct MenuBarUI: View {
                 HStack(spacing: 10) {
                     input(.usbC, device: "This Mac", icon: "laptopcomputer")
                     input(
-                        .hdmi1, device: model.devices.listening && !model.devices.pointerReceiver ? "Linux + Input" : "Computer 2",
+                        .hdmi1, device: model.devices.listening && !model.devices.pointerReceiver ? "PC + Input" : "Computer 2",
                         icon: "desktopcomputer"
                     )
                     .disabled(model.devices.listening && model.devices.status != .connected)
@@ -695,16 +709,13 @@ struct MenuBarUI: View {
                         Text(model.standard ? (item == .mac ? "This Mac" : "Other Computer") : item.title)
                         Spacer()
                         Text("⌃⌥⌘").foregroundStyle(detailColor)
-                        Picker(
-                            model.standard ? (item == .mac ? "This Mac" : "Other Computer") : item.title,
-                            selection: Binding(
-                                get: { keys.selected[item] ?? 0 },
-                                set: { keys.bind(item, to: $0) })
-                        ) {
-                            ForEach(KeyboardShortcutManager.keys.indices, id: \.self) { i in
-                                Text(KeyboardShortcutManager.keys[i]).tag(i)
-                            }
-                        }.labelsHidden().frame(width: 76)
+                        let current = keys.selected[item] ?? 0
+                        PanelSelector(label: item.title, value: KeyboardShortcutManager.keys[current],
+                            items: KeyboardShortcutManager.keys.indices.map { index in
+                                PanelOption(title: KeyboardShortcutManager.keys[index], selected: index == current) {
+                                    keys.bind(item, to: index)
+                                }
+                            }).frame(width: 76)
                     }.frame(height: 39)
                     if item != model.availableShortcuts.last { Divider() }
                 }
@@ -774,8 +785,8 @@ struct MenuBarUI: View {
             HStack(spacing: 4) {
                 if !model.availableShortcuts.isEmpty {
                     footerButton("Shortcuts", icon: "keyboard", target: .shortcuts)
-                    footerButton("Devices", icon: "computermouse", target: .devices)
                 }
+                footerButton("Devices", icon: "computermouse", target: .devices)
                 footerButton("Help", icon: "questionmark.circle", target: .help)
                 Spacer(minLength: 0)
                 Button {

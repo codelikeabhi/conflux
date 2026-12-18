@@ -59,9 +59,9 @@ final class LinuxWindow: NSWindow {
         NSCursor.hide()
         activity = ProcessInfo.processInfo.beginActivity(
             options: [.idleDisplaySleepDisabled, .userInitiated],
-            reason: "Controlling Linux from Conflux")
+            reason: "Conflux input sharing")
         instruction.stringValue = server.pointerReceiver
-            ? "Sending pointer to Linux" : "Sending keyboard and mouse to Linux"
+            ? "Sharing Your Mouse" : "Sharing Keyboard & Mouse"
         server.enter()
         return server.sending
     }

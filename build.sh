@@ -29,10 +29,10 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIconFile</key><string>Conflux.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.7.0</string>
-<key>CFBundleVersion</key><string>21</string>
+<key>CFBundleVersion</key><string>22</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
-<key>NSLocalNetworkUsageDescription</key><string>Connect to the paired Linux receiver for keyboard, mouse or clipboard sharing when you opt in.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Connect to another computer on your local network when you choose to share input or clipboard text.</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

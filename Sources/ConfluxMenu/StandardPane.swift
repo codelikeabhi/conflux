@@ -83,14 +83,13 @@ struct StandardPane: View {
                 HStack {
                     rowTitle("Other Input", "display")
                     Spacer()
-                    Picker("Other Input", selection: $target) {
-                        Text("Choose…").tag(0)
-                        ForEach(input.ports.filter { $0 != input.current }, id: \.self) { value in
-                            Text(StandardInput.label(value)).tag(value)
-                        }
-                    }
-                    .labelsHidden().pickerStyle(.menu).controlSize(.regular)
-                    .fixedSize()
+                    PanelSelector(label: "Other Input",
+                        value: target == 0 ? "Choose…" : StandardInput.label(target),
+                        items: input.ports.filter { $0 != input.current }.map { port in
+                            PanelOption(title: StandardInput.label(port), selected: port == target) {
+                                target = port
+                            }
+                        }).frame(width: 141)
                 }.frame(height: 43)
             }
             Toggle(isOn: prior.first.map { .constant($0.arrivalOnly) } ?? $arrival) {

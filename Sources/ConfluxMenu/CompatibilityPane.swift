@@ -26,14 +26,21 @@ struct CompatibilityPane: View {
             }
             .padding(10).background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: PanelButton.radius))
             if !model.standard, model.snapshot != nil {
-                Picker("What You Saw", selection: $model.compatibilityOutcome) {
-                    Text("Not Tested").tag(CompatibilityOutcome.notTested)
-                    Text("Both Pictures").tag(CompatibilityOutcome.confirmed)
-                    Text("Couldn’t Return").tag(CompatibilityOutcome.returnFailed)
-                    Text("Unsure").tag(CompatibilityOutcome.inconclusive)
+                HStack {
+                    Text("What You Saw")
+                    Spacer()
+                    let labels: [(CompatibilityOutcome, String)] = [(.notTested, "Not Tested"),
+                        (.confirmed, "Both Pictures"), (.returnFailed, "Couldn’t Return"), (.inconclusive, "Unsure")]
+                    PanelSelector(label: "What You Saw",
+                        value: labels.first { $0.0 == model.compatibilityOutcome }?.1 ?? "Unsure",
+                        items: labels.map { value, title in
+                            PanelOption(title: title, selected: model.compatibilityOutcome == value) {
+                                model.compatibilityOutcome = value
+                            }
+                        }).frame(width: 168)
                 }
             }
-            Text(model.clipboard.state == .syncing ? "Copying also shares this report with Linux." : "Review the model before sharing.")
+            Text(model.clipboard.state == .syncing ? "Clipboard Sync will share this report." : "Review the model before sharing.")
                 .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Refresh") { model.run() }
