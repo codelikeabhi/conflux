@@ -1,6 +1,6 @@
 import Foundation
 
-public enum InputSourceManager: String, CaseIterable {
+public enum InputSourceManager: String, CaseIterable, Codable {
     case usbC = "usb-c"
     case hdmi1 = "hdmi-1"
 

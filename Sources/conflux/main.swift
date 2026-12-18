@@ -18,7 +18,10 @@ do {
     } else if args == ["status"] {
         let s = try Monitor.status()
         print("LG 34U640B · DDC \(s.healthy ? "connected" : "incomplete")")
-        print("Input unknown · Mode \(s.mode?.name ?? "unknown")")
+        print("Mode \(s.mode?.name ?? "unknown")")
+        if let last = s.lastRequest {
+            print("Last request · \(last.source.name) · \(last.date.formatted())")
+        }
         print(
             "Brightness \(s.brightness.map(String.init) ?? "?") · Contrast \(s.contrast.map(String.init) ?? "?")"
         )

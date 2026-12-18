@@ -5,7 +5,45 @@ public struct MonitorState {
     public let mode: DisplayModeManager?
     public let brightness: Int?
     public let contrast: Int?
+    public internal(set) var lastRequest: InputRequest?
     public var healthy: Bool { mode != nil && brightness != nil && contrast != nil }
+}
+
+// Kept separate from measured state. The LG can acknowledge DDC while
+// returning the same source and frequency values for different pictures.
+public struct InputRequest: Codable, Equatable {
+    public let source: InputSourceManager
+    public let date: Date
+    private let monitor: Data
+
+    init(source: InputSourceManager, date: Date = Date(), monitor: Data) {
+        self.source = source
+        self.date = date
+        self.monitor = monitor
+    }
+
+    static func directory() throws -> URL {
+        try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask,
+            appropriateFor: nil, create: false
+        )
+        .appendingPathComponent("Conflux")
+    }
+    static func save(_ source: InputSourceManager, in directory: URL) throws {
+        let id = try Data(contentsOf: directory.appendingPathComponent("monitor.sha256"))
+        let record = Self(source: source, monitor: id)
+        try JSONEncoder().encode(record).write(
+            to: directory.appendingPathComponent("last-input.json"),
+            options: .atomic)
+    }
+    static func load(in directory: URL) -> Self? {
+        guard let data = try? Data(contentsOf: directory.appendingPathComponent("last-input.json")),
+            let record = try? JSONDecoder().decode(Self.self, from: data),
+            let id = try? Data(contentsOf: directory.appendingPathComponent("monitor.sha256")),
+            id.count == 32, record.monitor == id
+        else { return nil }
+        return record
+    }
 }
 
 protocol Channel {
@@ -47,7 +85,7 @@ struct Transaction {
                 throw MonitorError(
                     "Sent \(target.name). Link lost. If needed, use the joystick → Input → USB-C.")
             }
-            return "Requested \(target.name). DDC responded. Active input unknown."
+            return "Requested \(target.name). The LG cannot confirm the picture."
         case .mode, .togglePBP, .closePIP:
             let old = try DisplayModeManager.detect(on: bus)
             previous = Reading(value: old.rawValue, maximum: 255)
@@ -102,7 +140,11 @@ public enum Monitor {
             let mode = try? DisplayModeManager.detect(on: c)
             let b = Transaction.level(try? c.get(0x10))
             let k = Transaction.level(try? c.get(0x12))
-            return MonitorState(mode: mode, brightness: b, contrast: k)
+            var state = MonitorState(mode: mode, brightness: b, contrast: k)
+            if mode == .single, let directory = try? InputRequest.directory() {
+                state.lastRequest = InputRequest.load(in: directory)
+            }
+            return state
         }
     }
 
@@ -132,6 +174,11 @@ public enum Monitor {
             let result = try Transaction(
                 connect: { try DDCController() }, wait: Thread.sleep(forTimeInterval:)
             ).perform(action)
+            if case .input(let target) = action {
+                do { try InputRequest.save(target, in: InputRequest.directory()) } catch {
+                    log.error("Unable to save input request history")
+                }
+            }
             log.info("\(result, privacy: .public)")
             return result
         }

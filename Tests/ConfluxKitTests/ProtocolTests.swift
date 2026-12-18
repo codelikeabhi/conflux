@@ -185,9 +185,26 @@ final class SafetyTests: XCTestCase {
         XCTAssertEqual(bus.writes, 1)
     }
 
+    func testInputHistoryIsBoundToPairedMonitor() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = root.appendingPathComponent("monitor.sha256")
+        XCTAssertNil(InputRequest.load(in: root))
+        try Data(repeating: 1, count: 32).write(to: id)
+        try InputRequest.save(.hdmi1, in: root)
+        XCTAssertEqual(InputRequest.load(in: root)?.source, .hdmi1)
+        try InputRequest.save(.usbC, in: root)
+        XCTAssertEqual(InputRequest.load(in: root)?.source, .usbC)
+        try Data(repeating: 2, count: 32).write(to: id)
+        XCTAssertNil(InputRequest.load(in: root))
+        try Data([1]).write(to: root.appendingPathComponent("last-input.json"))
+        XCTAssertNil(InputRequest.load(in: root))
+    }
+
     func testInputReportsUncertainty() throws {
         bus.ignore = true
-        XCTAssertTrue(try tx.perform(.input(.usbC)).contains("unknown"))
+        XCTAssertTrue(try tx.perform(.input(.usbC)).contains("cannot confirm"))
         XCTAssertEqual(bus.writes, 1)
         bus.values[0xf4] = nil
         XCTAssertThrowsError(try tx.perform(.input(.hdmi1)))
