@@ -1,28 +1,32 @@
 # Linked Mouse Preview
 
-Switch your keyboard to Linux and leave the mouse paired to your Mac. Conflux requests the other monitor input and sends pointer movement, clicks and scrolling to Linux. Switch the keyboard back to end the session and request the Mac input.
+Switch your keyboard to the other computer and leave the mouse connected to the first. Conflux sends mouse movement, clicks and scrolling for one trip. The keyboard switches using its own Bluetooth slots. To move both devices using their hardware controls, use Bluetooth Follow instead.
 
-This is a **one-trip link** in 1.7. The keyboard changes Bluetooth slots using its own switch. Conflux never changes a hardware pairing slot. For ordinary two-device switching without a network, use [Bluetooth Follow](Mac.md#keyboard--mouse) instead.
+## Choose the Sender and Receiver
 
-## Before You Start
+The **sender** keeps the mouse. The **receiver** gets pointer input when the keyboard arrives. Pick either role on each platform, including pairs running the same OS. Use a trusted local network. Allow TCP 24800 on the sender only for that network.
 
-- Run Conflux on an awake Mac with both Bluetooth devices connected. Pair the same keyboard to a separate slot on Linux. Set up a two-computer monitor route that works in both directions, in full-screen mode. Use only one automatic controller.
-- On Linux, use a graphical session with BlueZ and a working [Remote Desktop portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.RemoteDesktop.html) that permits pointer-only access. Desktop support varies. A permission refusal or missing portal stops setup.
-- Put both computers on the same trusted LAN. Keep a way to reach the monitor's Input menu if the return command fails. The Linux laptop screen is useful during setup.
+| Platform | Sender | Receiver |
+|---|---|---|
+| macOS | **Devices → Network**. Set up a verified two-way display route for Link Mouse. | **Devices → Network → Options → Receive Mouse**. Select the keyboard. Allow Accessibility access for mouse control. |
+| Linux | Run `conflux-switch send-pointer` in a desktop terminal. Requires Python 3, PyGObject and GTK 3. | Run `conflux-switch receive-pointer`. Select the paired keyboard in BlueZ and approve the Remote Desktop portal’s pointer request. |
+| Windows | Run `conflux-switch.exe send-pointer` in a desktop terminal. | Run `conflux-switch.exe receive-pointer` and approve the selected keyboard. Use the normal interactive desktop. Elevated or protected windows may block input. |
+
+On Linux and Windows, the default sender leaves the monitor alone. To also switch a verified two-way display route, pause any other controller and add `--switch` to `send-pointer`. Start with the keyboard connected to the sender. The receiver must first report it absent, then present. Keep the monitor Input menu accessible in case a return fails.
 
 ## Link for One Trip
 
-1. On the Linux desktop, run `conflux-switch receive-pointer` in a terminal. Choose your paired keyboard. Leave this terminal running.
-2. On the Mac open **Devices → Network**. Enter the 64 digits shown on Linux and choose **Start Listening**. This replaces the current receiver fingerprint and turns off local Follow. Allow Local Network and incoming connections if prompted.
-3. Enter the Mac hostname or LAN IP without a port on Linux, then the Mac fingerprint. Compare every digit directly on both machines. Approve pointer access on Linux. Stop if the devices or fingerprints differ.
-4. Return both peripherals to the Mac. In **Devices → Network**, check the keyboard and mouse names, choose **Link Mouse** and dismiss the menu. Change **only the keyboard** to Linux. Wait for the picture before clicking.
-5. To return, switch the keyboard to the Mac. A lost keyboard link on Linux, focus loss in the forwarding window or receiver disconnection also ends forwarding. If needed, use **Control + Escape** on a local Mac keyboard, the Mac return shortcut or the monitor's Input menu.
-6. Choose **Link Mouse** again for another trip while connected. To finish, choose **Stop**, close the Linux terminal with Ctrl+C and reselect **Bluetooth** if you want ordinary Bluetooth Follow. Restarting the receiver generates a new fingerprint.
+1. Start the receiver and select the keyboard paired to both computers. Keep its fingerprint visible.
+2. On the sender, enter the receiver’s full SHA-256 fingerprint. On Mac choose **Start Listening**. In a terminal, type **SHARE** to approve this trip.
+3. Enter the sender’s local hostname or IP address and fingerprint on the receiver. Compare all 64 digits on both screens. Stop on a mismatch. Approve only the intended sender.
+4. Start with both devices on the sender. On Mac, check both device names and choose **Link Mouse**. Change **only the keyboard** to the receiver. Wait for the forwarding window and confirm the picture before clicking.
+5. Switch the keyboard back to stop. Losing focus in the forwarding window or disconnecting the receiver also stops forwarding. On a Mac sender, press **Control + Escape** to return. On a Linux or Windows sender press **Escape** in the forwarding window or use **Ctrl+C** in the terminal. If the picture stays away, use the monitor’s Input menu.
+6. Stop listening or close the session when finished. For the next trip, verify any new fingerprint and approve the link again.
 
-## What Crosses the Network
+## Scope and Testing
 
-Conflux uses a mutually pinned TLS 1.3 connection on TCP 24800. The Linux receiver opens an outbound connection. It reports whether the chosen keyboard is connected. The Mac requires a local departure, the mouse still present and a stable arrival on Linux within 15 seconds. A missed or ambiguous handoff requires a new link.
+Conflux uses mutually pinned TLS 1.3. Any pointing device that controls the focused forwarding window, including a trackpad, can send input. The pointer receiver rejects keystrokes. Clipboard access requires separate pairing. No SSH account is required.
 
-While the Conflux forwarding window is focused, any local pointing device, including the trackpad, can move the Linux pointer. The pointer receiver rejects key events and has no clipboard or command channel. No shell access or input monitoring permission is required. A separate Deskflow session, if explicitly selected instead, can also forward keys.
+The Mac sender checks local keyboard departure, mouse presence and receiver arrival. Linux and Windows senders use the receiver’s keyboard status and foreground capture. Desktop support varies. A missing portal or denied permission prevents control.
 
-The Swift and Go endpoints were tested together on loopback. Automated Linux tests use private D-Bus services. A live desktop and physical handoff are separate checks.
+Automated checks cover protocol frames, encrypted local connections, simulated keyboards and virtual Linux desktops. Physical handoff between every pair and operation on Windows remain unverified.

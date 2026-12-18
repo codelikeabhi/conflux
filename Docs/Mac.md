@@ -27,7 +27,8 @@ Choose **This Mac** or **Other Computer** to change the picture on a single stan
 
 ### New in the Local 1.7 Build
 
-- [Clipboard Sync](Setup.md#clipboard-sync) shares new plain text with one Linux desktop. Choose the clipboard icon beside **Refresh**. Pair once for **Automatic Sync** or choose **Temporary Sync** for 30 minutes. Pause at any time. The gear opens **Launch at Login** and **Forget Linux**.
+- [Clipboard Sync](Setup.md#clipboard-sync) works with another Mac, Linux or Windows computer. Choose the clipboard icon beside **Refresh**. Choose **Automatic** or **30 Minutes**, then **Host on This Mac** or **Join a Host**. Compare every group before you confirm. Pause before copying secrets. The gear opens Sync Settings.
+- [Linked Mouse](Linked.md) can also receive pointer input on this Mac. Choose **Devices → Network → Options → Receive Mouse**.
 
 The locally built app uses an ad hoc signature by default. On the test Mac, macOS indexed the two actions but declined registration without an Apple Team ID. Native Shortcuts invocation remains unverified. If you have an Apple signing identity, build with `CONFLUX_SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" ./build.sh`, substituting the exact name from `security find-identity -v -p codesigning`.
 
@@ -245,7 +246,7 @@ This mode uses a separate receiver on Linux. For pointer-only sharing with Confl
 2. Obtain the **Linux client's own** certificate fingerprint from Deskflow. If needed, use the certificate path shown in its security settings with `openssl x509 -in /path/to/certificate.pem -noout -fingerprint -sha256`. Transfer only the 64 hex digits, optionally separated by colons. Keep the PEM file private.
 3. On the Mac choose **Devices → Network**, paste the Linux fingerprint and click **Start Listening**. Allow Local Network and incoming connections for Conflux if prompted. No SSH account, root access, Accessibility permission or Input Monitoring is required.
 4. On Linux connect to the Mac address shown in Conflux on TCP port **24800**. If the local name fails, use the Mac's LAN IP. Compare **all** digits of the Mac fingerprint shown by Conflux with the prompt on Linux before accepting. Stop on a mismatch.
-5. Try **Send to Linux** in PBP first so both screens are visible. In Single mode, **Linux + Input** or **⌃⌥⌘2** requests HDMI 1 and starts forwarding after the display checks. Wait for the checks before typing. The LG cannot confirm the visible input.
+5. Try **Send Input** in PBP first so both screens are visible. In Single mode, **Linux + Input** or **⌃⌥⌘2** requests HDMI 1 and starts forwarding after the display checks. Wait for the checks before typing. The LG cannot confirm the visible input.
 6. Press **Control + Escape** or the Mac shortcut to end forwarding. In Single mode Conflux requests USB-C. **Devices → Network → Stop** closes the listener. Choose **Forget** to remove the saved Linux fingerprint.
 
 Only events delivered to Conflux's focused Linux window are forwarded, including input from the Mac's built-in keyboard and trackpad. System-reserved shortcuts, media keys and some layouts may differ. Losing focus or the receiver ends forwarding. Sleep stops listening. A reconnect requires a new send action. The listener uses TLS 1.3, checks one pinned client certificate and disables clipboard exchange. The Mac identity stays in `~/Library/Application Support/Conflux/Sharing/`. Keep that folder private.

@@ -47,14 +47,14 @@ The GitHub downloads and Homebrew cask below still point to 1.6. [Build locally]
 
 | Feature | Where to Find It |
 |---|---|
-| [Clipboard Sync](Docs/Setup.md#clipboard-sync) | Copy on Mac, paste on Linux, or go the other way. Pair once for automatic sync or share plain text for 30 minutes. |
-| [Linked Mouse](Docs/Linked.md) | Switch only your keyboard. Conflux can route the Mac pointer to Linux for one trip with your permission. |
+| [Clipboard Sync](Docs/Setup.md#clipboard-sync) | Copy on one computer and paste on the other. Choose which computer hosts. Pair once or share text for 30 minutes. |
+| [Linked Mouse](Docs/Linked.md) | Switch only your keyboard. Share the mouse for one trip with your permission. |
 | [Apple Shortcuts](Docs/Mac.md#new-in-the-local-17-build) | Switch a display or check compatibility. Ad hoc builds may require the **Run Shell Script** fallback. |
 | [Stream Deck](Docs/StreamDeck.md) | Assign a display or workspace to a key on Mac or Windows. |
 | [Desktop Setup](Docs/Setup.md#graphical-setup) | Open **Conflux.exe** on Windows or **Conflux Switch** on Linux. Minimize to the tray without keeping a console open. |
-| [Restore Windows](Docs/WindowsOnMac.md) | On Mac, opt in to restore eligible windows when a disconnected display returns. |
+| [Restore Windows](Docs/Setup.md#restore-windows) | Restore eligible windows on [Mac](Docs/WindowsOnMac.md), Windows or Linux X11 when you return. |
 
-Linux setup has run on a virtual desktop. The linked receiver has passed encrypted loopback and simulated desktop tests. Hardware tests are still needed for Windows, Stream Deck, physical USB switches, multi-monitor desks, linked handoff and restoring third-party windows.
+See [tested computer combinations](Docs/Setup.md#which-combinations-have-been-tested). Clipboard Sync has run on a Mac and an Arch Linux desktop. Linked Mouse has encrypted loopback and virtual desktop tests. Hardware tests are still needed for Windows, Stream Deck, physical USB switches, multi-monitor desks, linked handoff and restoring third-party windows.
 
 ## Installation
 
