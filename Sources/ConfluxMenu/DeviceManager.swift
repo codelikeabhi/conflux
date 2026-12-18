@@ -1,4 +1,5 @@
 import ConfluxKit
+import OSLog
 import SwiftUI
 import SystemConfiguration
 
@@ -25,6 +26,8 @@ final class DeviceManager: ObservableObject {
         (SCDynamicStoreCopyLocalHostName(nil) as String?).map { $0 + ".local" } ?? "Mac IP address"
     }
     private var observer: BluetoothObserver?
+    private let log = Logger(subsystem: "local.conflux.monitor", category: "Bluetooth")
+    private var check: DispatchSourceTimer?
     private var confirmation: DispatchWorkItem?
     private var asleep = false
     private let server = SharingServer()
@@ -54,6 +57,8 @@ final class DeviceManager: ObservableObject {
 
     func sleep() {
         asleep = true
+        check?.cancel()
+        check = nil
         observer = nil
         confirmation?.cancel()
         stopListening()
@@ -61,32 +66,52 @@ final class DeviceManager: ObservableObject {
 
     func restart() {
         asleep = false
+        check?.cancel()
+        check = nil
         observer = nil
         confirmation?.cancel()
         following = BluetoothFollow()
         if mode == .bluetooth {
+            log.info("Bluetooth follow enabled")
             observer = BluetoothObserver { [weak self] in self?.sample() }
+            // Reconcile missed IOKit notifications without polling the monitor.
+            let timer = DispatchSource.makeTimerSource(queue: .main)
+            timer.schedule(deadline: .now() + 2, repeating: 2, leeway: .milliseconds(150))
+            timer.setEventHandler { [weak self] in self?.sample() }
+            check = timer
+            timer.resume()
             sample()
+        } else {
+            log.info("Bluetooth follow disabled")
         }
     }
 
     func sample() {
         guard !asleep else { return }
-        pair = BluetoothPair.connected()
+        let current = BluetoothPair.connected()
+        if current != pair { pair = current }
         guard mode == .bluetooth else { return }
-        guard observer != nil else {
-            message = "Device notifications unavailable."
-            return
+        let previous = following
+        var next = previous
+        let target = next.update(current, at: ProcessInfo.processInfo.systemUptime)
+        if next != previous {
+            following = next
+            log.info("Keyboard on Mac: \(current?.keyboard == true), mouse on Mac: \(current?.mouse == true), ready: \(next.ready), waiting for second: \(next.waitingForSecond), checking departure: \(next.awaitingConfirmation)")
         }
-        let target = following.update(pair, at: ProcessInfo.processInfo.systemUptime)
-        if following.awaitingConfirmation {
+        if following.awaitingConfirmation && !previous.awaitingConfirmation {
             confirmation?.cancel()
             let item = DispatchWorkItem { [weak self] in self?.sample() }
             confirmation = item
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.05, execute: item)
         }
         if let target {
-            if activeMode?() == .single { request?(target) } else { following = BluetoothFollow() }
+            if activeMode?() == .single {
+                log.info("Bluetooth requested \(target.name, privacy: .public)")
+                request?(target)
+            } else {
+                log.info("Bluetooth request skipped outside Single mode")
+                following = BluetoothFollow()
+            }
         }
     }
 

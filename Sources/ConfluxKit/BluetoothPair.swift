@@ -37,8 +37,8 @@ public struct BluetoothPair: Equatable {
     }
 }
 
-public struct BluetoothFollow {
-    private enum State {
+public struct BluetoothFollow: Equatable {
+    private enum State: Equatable {
         case waiting, ready
         case first(BluetoothPair, TimeInterval)
         case settling(TimeInterval)
@@ -46,6 +46,14 @@ public struct BluetoothFollow {
     }
     private var state: State = .waiting
     public init() {}
+    public var ready: Bool {
+        if case .ready = state { return true }
+        return false
+    }
+    public var waitingForSecond: Bool {
+        if case .first = state { return true }
+        return false
+    }
     public var awaitingConfirmation: Bool {
         if case .settling = state { return true }
         return false

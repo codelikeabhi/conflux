@@ -27,7 +27,7 @@ struct DevicesPane: View {
                 Divider()
                 if devices.mode == .off {
                     Text(
-                        "Bluetooth follows the devices’ own switches. Network keeps both paired to the Mac and sends input to a Linux receiver."
+                        "Automatic switching is off. Select Bluetooth to follow both devices or Network to send input to a Linux receiver."
                     )
                     .foregroundStyle(.secondary)
                 } else {
@@ -49,8 +49,14 @@ struct DevicesPane: View {
         if devices.following.awaitingConfirmation {
             return "Checking both devices before switching to HDMI 1…"
         }
+        if devices.following.waitingForSecond {
+            return "Switch the other device to Linux within 20 seconds of the first."
+        }
+        if !devices.following.ready {
+            return "Return both devices to the Mac. When ready, switch them to Linux about three seconds apart."
+        }
         return
-            "Switch both devices to Linux one at a time within 20 seconds. Conflux detects departures only. Sleeping devices can also disconnect."
+            "Switch one device to Linux, wait three seconds, then switch the other. Sleeping devices can also disconnect."
     }
 
     private func peripheral(_ name: String, _ icon: String, _ connected: Bool?) -> some View {

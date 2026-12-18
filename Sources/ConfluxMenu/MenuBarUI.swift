@@ -195,7 +195,17 @@ struct MenuBarUI: View {
         }
         if keys.warning != nil { return "Check keyboard shortcuts" }
         if !snapshot.healthy { return "Incomplete DDC response" }
-        return model.feedback ?? "DDC connected  ·  34U640B"
+        if let feedback = model.feedback { return feedback }
+        if model.devices.mode == .bluetooth {
+            let follow = model.devices.following
+            if mode != .single { return "Bluetooth follow paused" }
+            if follow.ready { return "Bluetooth follow ready" }
+            if follow.waitingForSecond { return "Waiting for second device" }
+            if follow.awaitingConfirmation { return "Checking device switch…" }
+            if follow.expectingReturn { return "Waiting for both to return" }
+            return "Reconnect both devices to arm"
+        }
+        return "DDC connected  ·  34U640B"
     }
 
     var body: some View {

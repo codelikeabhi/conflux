@@ -54,7 +54,7 @@ Open **Devices** in Conflux 1.4. If your release lacks this panel, [build from s
 ### Follow the Bluetooth switches
 
 1. Keep the existing Mac pairing on each device. Pair Linux on a **spare** Bluetooth slot on the [Kreo Swarm](https://kontrol.kreo-tech.com/downloads/swarm) and [Amkette XS Flow](https://www.amkette.com/products/xs-series-flow-wireless-mouse). Check that each device works on both computers. Never hold a pairing key on the Mac slot.
-2. Return both devices to the Mac, select **Single**, then choose **Devices → Bluetooth**. Check that both rows say **On Mac**.
+2. Return both devices to the Mac, select **Single**, then choose **Devices → Bluetooth**. Check that both rows say **On Mac** and the header shows **Bluetooth follow ready**. Seeing both devices while **Off** is selected leaves automatic switching disabled.
 3. Select the Linux slot on one device, wait about three seconds, then switch the other. Conflux waits two seconds after both leave before requesting HDMI 1.
 4. Switch both devices back to the Mac for USB-C. In PBP or PIP, use the same hardware switches to change computers while keeping the layout.
 

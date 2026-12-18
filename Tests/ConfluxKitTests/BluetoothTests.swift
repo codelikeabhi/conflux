@@ -8,6 +8,21 @@ final class BluetoothTests: XCTestCase {
     let mouse = BluetoothPair(keyboard: false, mouse: true)
     let away = BluetoothPair(keyboard: false, mouse: false)
 
+    func testReadinessExpiresAndRearmsAfterMissedSwitch() {
+        var follow = BluetoothFollow()
+        XCTAssertFalse(follow.ready)
+        XCTAssertNil(follow.update(both, at: 0))
+        XCTAssertTrue(follow.ready)
+        XCTAssertNil(follow.update(mouse, at: 2))
+        XCTAssertTrue(follow.waitingForSecond)
+        XCTAssertNil(follow.update(mouse, at: 23))
+        XCTAssertFalse(follow.waitingForSecond)
+        XCTAssertNil(follow.update(away, at: 24))
+        XCTAssertFalse(follow.ready)
+        XCTAssertNil(follow.update(both, at: 26))
+        XCTAssertTrue(follow.ready)
+    }
+
     func testDepartureAndReturnInEitherOrder() {
         for one in [keyboard, mouse] {
             var follow = BluetoothFollow()
