@@ -83,7 +83,7 @@ final class ClipboardTests: XCTestCase {
         XCTAssertEqual(sync.state, .syncing)
         pb.clearContents()
         pb.setString("Mac → Arch\n🍊", forType: .string)
-        XCTAssertTrue(until { sync.message == "Sent to Linux" })
+        XCTAssertTrue(until { sync.message == "Sent to Other Computer" })
         RunLoop.current.run(until: Date().addingTimeInterval(0.6))
         sync.stop()
         child.waitUntilExit()

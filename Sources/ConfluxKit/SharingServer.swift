@@ -28,7 +28,7 @@ public final class SharingServer {
     func parameters(_ identity: SharingIdentity, pin: String) throws -> NWParameters {
         guard let fingerprint = SharingIdentity.normalize(pin), fingerprint != identity.fingerprint
         else {
-            throw MonitorError("Enter the Linux certificate’s SHA-256 fingerprint.")
+            throw MonitorError("Enter the other computer’s SHA-256 fingerprint.")
         }
         return try Self.localTLS(identity) { $0 == fingerprint }
     }

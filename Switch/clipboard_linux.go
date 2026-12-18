@@ -4,16 +4,12 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"os/exec"
-	"os/signal"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -179,55 +175,4 @@ func (d desktopClipboard) write(ctx context.Context, b []byte) error {
 		return errors.New("cannot set the desktop clipboard")
 	}
 	return nil
-}
-
-func temporaryClipboard() error {
-	d, err := localClipboard()
-	if err != nil {
-		return err
-	}
-	identity, fingerprint, err := newIdentity()
-	if err != nil {
-		return err
-	}
-	fmt.Println("Clipboard Sync • Mac ↔ Linux • 30 minutes")
-	fmt.Println("New plain text replaces the other clipboard. Unmarked passwords can sync.")
-	fmt.Println("Enter this session fingerprint under Clipboard Sync on your Mac:")
-	fmt.Println(fingerprint)
-	host, err := prompt("Mac hostname or IP (without port):")
-	if err != nil || host == "" {
-		return errors.New("pairing canceled")
-	}
-	pin, err := prompt("Mac SHA-256 fingerprint (verify all 64 digits):")
-	if err != nil {
-		return err
-	}
-	config, err := pinnedTLS(pin, identity)
-	if err != nil {
-		return err
-	}
-	answer, err := prompt("Type SYNC to share new text both ways, or press Enter to cancel:")
-	if err != nil || answer != "SYNC" {
-		return errors.New("pairing canceled")
-	}
-	parent, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	ctx, cancel := context.WithTimeout(parent, 30*time.Minute)
-	defer cancel()
-	dialer := tls.Dialer{NetDialer: &net.Dialer{Timeout: 8 * time.Second}, Config: config}
-	c, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(host, "24801"))
-	if err != nil {
-		return err
-	}
-	defer c.Close()
-	events, err := d.watch(ctx)
-	if err != nil {
-		return err
-	}
-	err = clipSession(ctx, c, d, events, func() { fmt.Println("Syncing new text. Press Ctrl+C to stop.") })
-	if ctx.Err() != nil || errors.Is(err, io.EOF) {
-		fmt.Println("Sync stopped.")
-		return nil
-	}
-	return err
 }

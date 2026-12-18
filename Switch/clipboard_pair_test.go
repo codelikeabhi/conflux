@@ -13,7 +13,7 @@ func TestPairComparison(t *testing.T) {
 	if grouped(comparison("AAA", "BBB")) != "9307 2916 19B2 8595 7578 CA29" || comparison("AAA", "BBB") == comparison("BBB", "AAA") {
 		t.Fatal("comparison must match the Mac and bind both roles")
 	}
-	for _, host := range []string{"", "bad host", "host:24", "user@host", "abc/path", "-option"} {
+	for _, host := range []string{"", "bad host", "host:24", "user@host", "abc/path", "-option", "abc..local", "abc-.local", strings.Repeat("x", 64) + ".local", "."} {
 		if validHost(host) {
 			t.Fatalf("invalid host %q", host)
 		}
@@ -47,7 +47,11 @@ func TestSwiftPairing(t *testing.T) {
 	if port == "" {
 		t.Skip("requires the Swift fixture")
 	}
-	p, err := pairAt(context.Background(), "127.0.0.1", port, func(code string) bool {
+	frames := persistentFrames
+	if os.Getenv("CONFLUX_TEST_TEMPORARY") == "1" {
+		frames = temporaryFrames
+	}
+	p, err := joinPair(context.Background(), "127.0.0.1", port, frames, func(code string) bool {
 		fmt.Println(strings.ReplaceAll(code, " ", ""))
 		var decision string
 		_, e := fmt.Scanln(&decision)

@@ -29,7 +29,9 @@ func (d *dialogWords) item(id, kind, x, y, w, h uint16, style uint32, title stri
 
 type winDialog struct {
 	panel
-	until <-chan struct{}
+	until  <-chan struct{}
+	entry  *string
+	cancel func()
 }
 
 func (d winDialog) template() dialogWords {
@@ -49,7 +51,7 @@ func (d winDialog) template() dialogWords {
 		height = 257
 	}
 	if d.until != nil {
-		height = 105
+		height = 130
 	}
 	out.dword(0x80c808c0) // popup, caption, system menu, centered, set font
 	out.dword(0)
@@ -65,8 +67,16 @@ func (d winDialog) template() dialogWords {
 	if d.until != nil {
 		out.item(12, label, 14, 38, 286, 61, 0x80, desc)
 		count++
+		if d.cancel != nil {
+			out.item(2, button, 209, height-31, 93, 20, tab, d.accept)
+			count++
+		}
 	} else {
-		if len(d.items) > 0 {
+		if d.entry != nil {
+			out.item(12, label, 14, 38, 286, 43, 0x80, desc)
+			out.item(14, edit, 14, 85, 288, 18, 0x00810080, *d.entry)
+			count += 2
+		} else if len(d.items) > 0 {
 			out.item(12, label, 14, 34, 286, 48, 0x80, desc)
 			out.item(13, list, 14, 84, 288, height-125, 0x00a10101, "")
 			count += 2
@@ -80,7 +90,7 @@ func (d winDialog) template() dialogWords {
 		}
 		okStyle := uint32(tab)
 		cancelStyle := uint32(tab)
-		if len(d.items) == 0 && d.accept != "" {
+		if len(d.items) == 0 && d.accept != "" && d.entry == nil {
 			cancelStyle |= 1
 		} else {
 			okStyle |= 1
@@ -133,7 +143,9 @@ var dialogProc = syscall.NewCallback(func(hwnd, msg, wp, lp uintptr) uintptr {
 			send.Call(hwnd, 13, 0x180, 0, uintptr(unsafe.Pointer(ptr)))
 		}
 		focus := uintptr(1)
-		if len(d.items) > 0 {
+		if d.entry != nil {
+			focus = 14
+		} else if len(d.items) > 0 {
 			focus = 13
 		} else if d.accept != "" {
 			focus = 2
@@ -161,12 +173,18 @@ var dialogProc = syscall.NewCallback(func(hwnd, msg, wp, lp uintptr) uintptr {
 		default:
 		}
 	case closeWindow:
+		if d.cancel != nil {
+			d.cancel()
+		}
 		if d.until == nil {
 			return end(0)
 		}
 		return 1
 	case command:
 		if d.until != nil {
+			if uint16(wp) == 2 && d.cancel != nil {
+				d.cancel()
+			}
 			return 1
 		}
 		id := uint16(wp)
@@ -174,6 +192,11 @@ var dialogProc = syscall.NewCallback(func(hwnd, msg, wp, lp uintptr) uintptr {
 			return end(0)
 		}
 		if id == 1 || id == 13 && wp>>16 == 2 {
+			if d.entry != nil {
+				var value [512]uint16
+				user.NewProc("GetDlgItemTextW").Call(hwnd, 14, uintptr(unsafe.Pointer(&value[0])), uintptr(len(value)))
+				*d.entry = strings.TrimSpace(syscall.UTF16ToString(value[:]))
+			}
 			if len(d.items) == 0 {
 				return end(1)
 			}

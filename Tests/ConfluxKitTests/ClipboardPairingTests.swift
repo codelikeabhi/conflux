@@ -5,7 +5,7 @@ import XCTest
 
 final class ClipboardPairingTests: XCTestCase {
     func testPausePersistsAndForgetRevokes() throws {
-        XCTAssertEqual(ClipboardPairing.comparison(mac: "AAA", linux: "BBB"), "9307291619B285957578CA29")
+        XCTAssertEqual(ClipboardPairing.comparison(host: "AAA", client: "BBB"), "9307291619B285957578CA29")
         let name = UUID().uuidString
         let prefs = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { prefs.removePersistentDomain(forName: name) }
@@ -45,14 +45,15 @@ final class ClipboardPairingTests: XCTestCase {
             while !condition(), Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.03)) }
             return condition()
         }
-        for rejection in ["mac", "linux", ""] {
+        let cases = [false, true].flatMap { temporary in ["mac", "linux", ""].map { (temporary, $0) } }
+        for (temporary, rejection) in cases {
             let name = UUID().uuidString
             let prefs = try XCTUnwrap(UserDefaults(suiteName: name))
             defer { prefs.removePersistentDomain(forName: name) }
             let sync = ClipboardSync(preferences: prefs, pasteboard: { XCTFail(); return .withUniqueName() })
             sync.suspend() // Never start a real clipboard listener in a test.
             let pairing = ClipboardPairing(sync: sync)
-            try pairing.start(identity: mac, port: .any)
+            try pairing.start(identity: mac, port: .any, temporary: temporary)
             defer { pairing.cancel() }
             XCTAssertTrue(until { (pairing.port?.rawValue ?? 0) > 0 })
             let port = try XCTUnwrap(pairing.port)
@@ -60,6 +61,7 @@ final class ClipboardPairingTests: XCTestCase {
             child.executableURL = URL(fileURLWithPath: executable)
             child.arguments = ["-test.run", "^TestSwiftPairing$", "-test.timeout=12s"]
             child.environment = ["CONFLUX_TEST_PAIR_PORT": String(port.rawValue), "CONFLUX_TEST_REJECT": rejection,
+                                 "CONFLUX_TEST_TEMPORARY": temporary ? "1" : "0",
                                  "CONFLUX_TEST_MAC_PIN": mac.fingerprint]
             child.standardInput = input
             child.standardOutput = output
@@ -78,7 +80,7 @@ final class ClipboardPairingTests: XCTestCase {
             }
             XCTAssertTrue(until { !pairing.active && !child.isRunning })
             XCTAssertEqual(child.terminationStatus, 0)
-            XCTAssertEqual(sync.paired, rejection.isEmpty)
+            XCTAssertEqual(sync.paired, rejection.isEmpty && !temporary)
         }
     }
 }

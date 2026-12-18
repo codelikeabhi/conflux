@@ -2,11 +2,9 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -154,7 +152,7 @@ func manageClip(action string) error {
 	return errors.New("unknown clipboard action")
 }
 
-func setupClip(host string, approve func(string) bool) error {
+func setupClip(ctx context.Context, host string, approve func(string) bool) error {
 	path, _, err := clipPaths()
 	if err != nil {
 		return err
@@ -165,7 +163,7 @@ func setupClip(host string, approve func(string) bool) error {
 	}
 	defer lock.Close()
 	if _, err = os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
-		return errors.New("already paired. Forget the current Mac before pairing again")
+		return errors.New("already paired. Forget the current computer before pairing again")
 	}
 	if _, err = localClipboard(); err != nil {
 		return err
@@ -173,7 +171,7 @@ func setupClip(host string, approve func(string) bool) error {
 	if err = clipControl("show", "--property=Version"); err != nil {
 		return errors.New("sign in to the Linux desktop with systemd user services")
 	}
-	p, err := pairClipboard(context.Background(), host, approve)
+	p, err := setupNetworkPair(ctx, host, approve)
 	if err != nil {
 		return err
 	}
@@ -193,7 +191,7 @@ func setupClip(host string, approve func(string) bool) error {
 // DHCP can change the route. Keep the existing trust anchor and paused state.
 func changeClipHost(host string) error {
 	if !validHost(host) {
-		return errors.New("enter a Mac hostname or IP without a port")
+		return errors.New("enter a hostname or IP without a port")
 	}
 	path, _, err := clipPaths()
 	if err != nil {
@@ -202,6 +200,9 @@ func changeClipHost(host string) error {
 	p, err := loadClip(path)
 	if err != nil {
 		return err
+	}
+	if p.Host == "" {
+		return errors.New("this computer is the host")
 	}
 	p.Host = host
 	if _, err = p.config(); err != nil {
@@ -215,10 +216,6 @@ func changeClipHost(host string) error {
 		return err
 	}
 	return clipControl("try-restart", clipUnit)
-}
-
-func retryDelay(n int) time.Duration {
-	return time.Second * time.Duration(min(15, 1<<min(n, 4)))
 }
 
 func clipStatus(text string) {
@@ -319,7 +316,7 @@ func runClipboard(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	config, err := p.config()
+	_, err = p.config()
 	if err != nil {
 		return err
 	}
@@ -345,88 +342,86 @@ func runClipboard(ctx context.Context) error {
 	}
 	clipStatus("Connecting")
 	defer clipStatus("Paused")
-	delay := 0
-	for ctx.Err() == nil {
-		if screenLocked(bus) {
-			clipStatus("Desktop locked")
-			select {
-			case <-ctx.Done():
-				return nil
-			case <-time.After(3 * time.Second):
-				continue
-			}
-		}
-		clipStatus("Waiting for Mac")
-		dialer := tls.Dialer{NetDialer: &net.Dialer{Timeout: 5 * time.Second}, Config: config}
-		c, e := dialer.DialContext(ctx, "tcp", net.JoinHostPort(p.Host, "24801"))
-		if e == nil && screenLocked(bus) {
-			c.Close()
-			continue
-		}
-		if e == nil {
-			connected, cancel := context.WithCancel(ctx)
-			events, watchErr := d.watch(connected)
-			if watchErr == nil {
-				go func() {
-					t := time.NewTicker(2 * time.Second)
-					defer t.Stop()
-					for {
-						select {
-						case <-connected.Done():
-							return
-						case <-t.C:
-							if screenLocked(bus) {
-								cancel()
-								return
-							}
-						}
-					}
-				}()
-				started := time.Now()
-				e = clipSession(connected, c, d, events, func() { clipStatus("Syncing with Mac") })
-				if time.Since(started) > 8*time.Second {
-					delay = 0
-				}
-			} else {
-				e = watchErr
-			}
-			cancel()
-			c.Close()
-		}
-		status := "Waiting for Mac"
-		if e != nil && strings.Contains(e.Error(), "fingerprint mismatch") {
-			status = "Mac identity changed. Check pairing."
-		}
-		if e != nil && strings.Contains(e.Error(), "clipboard watcher") {
-			status = "Check clipboard tools and desktop support."
-		}
-		clipStatus(status)
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(retryDelay(delay)):
-			delay++
-		}
+	return runPairedClipboard(ctx, p, d, func() bool { return screenLocked(bus) }, clipStatus)
+}
+
+func temporaryClipboard(ctx context.Context, host string, approve func(string) bool, gui bool) error {
+	d, e := localClipboard()
+	if e != nil {
+		return e
 	}
-	return nil
+	lock, e := acquire("clipboard-worker")
+	if e != nil {
+		return errors.New("pause the active session first")
+	}
+	defer lock.Close()
+	pair, e := setupPair(ctx, host, temporaryFrames, approve)
+	if e != nil {
+		return e
+	}
+	ctx, stop := context.WithTimeout(ctx, 30*time.Minute)
+	defer stop()
+	bus, _ := dbus.ConnectSessionBus()
+	if bus != nil {
+		defer bus.Close()
+	}
+	const label = "Temporary Sync • 30 minutes"
+	if gui {
+		closeDialog, e := clipProgress(stop, label+"\nCancel to end this session.")
+		if e != nil {
+			return e
+		}
+		defer closeDialog()
+	} else {
+		fmt.Println(label + " • Ctrl+C to stop")
+	}
+	return runPairedClipboard(ctx, pair, d, func() bool { return screenLocked(bus) }, func(s string) {
+		if !gui {
+			fmt.Println(s)
+		}
+	})
 }
 
 func (platform) syncClipboard(args []string) error {
 	if len(args) == 0 {
-		return temporaryClipboard()
+		host, e := prompt("Temporary Sync • Enter host address to join, or type HOST to host:")
+		if e != nil || host == "" {
+			return canceled
+		}
+		args = []string{"temporary"}
+		if host != "HOST" {
+			args = append(args, host)
+		}
 	}
 	if len(args) == 2 && args[0] == "address" {
 		return changeClipHost(args[1])
 	}
-	if len(args) == 2 && args[0] == "pair" {
-		err := setupClip(args[1], func(code string) bool {
-			fmt.Println("Compare every group with your Mac:", code)
-			fmt.Println("Sync new text automatically at login. Unmarked passwords may sync.")
-			answer, err := prompt("If both codes match, confirm on the Mac and type PAIR here:")
-			return err == nil && answer == "PAIR"
-		})
+	if (len(args) == 1 && (args[0] == "host" || args[0] == "temporary")) || (len(args) == 2 && (args[0] == "pair" || args[0] == "temporary")) {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+		host := ""
+		if len(args) == 2 {
+			host = strings.TrimSpace(args[1])
+			if !validHost(host) {
+				return errors.New("enter a hostname or IP address")
+			}
+		} else {
+			fmt.Println("On the other computer, join", clipboardAddresses())
+		}
+		approve := func(code string) bool {
+			fmt.Println("Compare every group on both computers:", code)
+			fmt.Println("New plain text may include passwords.")
+			answer, e := prompt("Only if the codes match, confirm there and type PAIR here:")
+			return e == nil && answer == "PAIR"
+		}
+		if args[0] == "temporary" {
+			fmt.Println("Share plain text for up to 30 minutes. Pairing will not be saved.")
+			return temporaryClipboard(ctx, host, approve, false)
+		}
+		fmt.Println("Automatic Sync starts at login after both computers confirm.")
+		err := setupClip(ctx, host, approve)
 		if err == nil {
-			fmt.Println("Paired. Clipboard Sync starts at login. Pause with conflux-switch clipboard pause.")
+			fmt.Println("Paired. Pause with conflux-switch clipboard pause.")
 		}
 		return err
 	}
@@ -453,7 +448,29 @@ func (platform) syncClipboard(args []string) error {
 			return manageClip(args[0])
 		}
 	}
-	return errors.New("usage: conflux-switch clipboard [pair HOST | address HOST | status | pause | resume | forget]")
+	return errors.New("usage: conflux-switch clipboard [host | pair HOST | temporary [HOST] | address HOST | status | pause | resume | forget]")
+}
+
+// While listening for a new peer, keep the address visible and give the
+// user a way to cancel without waiting for the pairing timeout.
+func clipProgress(cancel context.CancelFunc, label string) (func(), error) {
+	progress := zenity("--progress", "--pulsate", "--auto-close", "--width=420", "--text="+label)
+	pipe, e := progress.StdinPipe()
+	if e != nil {
+		return nil, e
+	}
+	if e = progress.Start(); e != nil {
+		pipe.Close()
+		return nil, e
+	}
+	closed := make(chan struct{})
+	go func() {
+		if progress.Wait() != nil {
+			cancel()
+		}
+		close(closed)
+	}()
+	return func() { pipe.Close(); <-closed }, nil
 }
 
 func (p platform) clipboardUI() error {
@@ -463,14 +480,54 @@ func (p platform) clipboardUI() error {
 	}
 	saved, err := loadClip(path)
 	if errors.Is(err, os.ErrNotExist) {
-		result, e := zenity("--entry", "--text=On Mac, open Clipboard Sync → Automatic Sync.\nEnter the Mac address below.", "--entry-text=").Output()
+		choice, e := p.show(panel{"Clipboard Sync", "Choose one host. Plain text moves both ways.", []string{"Host • Start at Login", "Join • Start at Login", "Host for 30 Minutes", "Join for 30 Minutes"}, "Next"})
 		if e != nil {
+			return e
+		}
+		host := ""
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		finish := func() {}
+		if choice%2 == 0 {
+			finish, e = clipProgress(cancel, "Join from the other computer using this address.\n\n"+clipboardAddresses())
+			if e != nil {
+				return e
+			}
+			defer finish()
+		} else {
+			result, e := zenity("--entry", "--text=Enter the address shown on the host.", "--entry-text=").Output()
+			if e != nil {
+				return canceled
+			}
+			host = strings.TrimSpace(string(result))
+			if !validHost(host) {
+				return errors.New("enter a hostname or IP address")
+			}
+		}
+		scope := "Sync starts at login."
+		if choice >= 2 {
+			scope = "Sync lasts up to 30 minutes."
+		}
+		approve := func(code string) bool {
+			finish()
+			if ctx.Err() != nil {
+				return false
+			}
+			_, e := p.show(panel{"Compare All Six Groups", code + "\n\nConfirm only if all groups match. " + scope + " Unmarked passwords can sync.", nil, "Codes Match"})
+			return e == nil
+		}
+		if choice >= 2 {
+			return temporaryClipboard(ctx, host, approve, true)
+		}
+		e = setupClip(ctx, host, approve)
+		if ctx.Err() != nil {
 			return canceled
 		}
-		return setupClip(strings.TrimSpace(string(result)), func(code string) bool {
-			_, e := p.show(panel{"Compare with Your Mac", code + "\n\nConfirm only if every group matches. Plain text syncs at login, including unmarked passwords.", nil, "Codes Match"})
-			return e == nil
-		})
+		if e != nil {
+			return e
+		}
+		_, e = p.show(panel{"Paired", "Clipboard Sync will reconnect automatically at login.", nil, "Done"})
+		return e
 	}
 	if err != nil {
 		return err
@@ -480,7 +537,13 @@ func (p platform) clipboardUI() error {
 	if status == "Paused" {
 		action, label = "resume", "Resume Sync"
 	}
-	n, err := p.show(panel{"Clipboard Sync", status + " • " + saved.Host + "\n\nPause before copying secrets.", []string{label, "Update Mac Address…", "Forget Mac…"}, "Choose"})
+	address := "Hosting here"
+	items := []string{label, "Forget Computer…"}
+	if saved.Host != "" {
+		address = saved.Host
+		items = append(items, "Update Host Address…")
+	}
+	n, err := p.show(panel{"Clipboard Sync", status + " • " + address + "\n\nPause before copying secrets.", items, "Choose"})
 	if err != nil {
 		return err
 	}
@@ -488,16 +551,16 @@ func (p platform) clipboardUI() error {
 	case 0:
 		return manageClip(action)
 	case 1:
-		result, e := zenity("--entry", "--text=Update Mac Address\n\nEnter the new address for the same Mac.", "--entry-text="+saved.Host).Output()
+		if _, err = p.show(panel{"Forget This Computer?", "Stop sharing and remove this pairing and login service.", nil, "Forget Computer"}); err != nil {
+			return err
+		}
+		return manageClip("forget")
+	case 2:
+		result, e := zenity("--entry", "--text=Enter the new address for the same computer.", "--entry-text="+saved.Host).Output()
 		if e != nil {
 			return canceled
 		}
 		return changeClipHost(strings.TrimSpace(string(result)))
-	case 2:
-		if _, err = p.show(panel{"Forget This Mac?", "Stop sync and delete the saved clipboard pairing and login service from this computer.", nil, "Forget Mac"}); err != nil {
-			return err
-		}
-		return manageClip("forget")
 	}
 	return nil
 }
