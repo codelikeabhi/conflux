@@ -50,6 +50,8 @@ struct ConfluxMenu: App {
 }
 
 final class MenuModel: ObservableObject {
+    static weak var active: MenuModel?
+    var shortcutReply: ((String?) -> Void)?
     @Published var standard = UserDefaults.standard.bool(forKey: "standardDDC")
     @Published var workspace = WorkspaceState()
     @Published var compatibilityOutcome: CompatibilityOutcome = .notTested
@@ -70,6 +72,7 @@ final class MenuModel: ObservableObject {
     private var clearFeedback: DispatchWorkItem?
     @Published var error: String?
     let keys = KeyboardShortcutManager()
+    let windows = WindowRestoration()
     let devices = DeviceManager()
     private var deviceChanges: AnyCancellable?
     var queuedSource: InputSourceManager?
@@ -81,6 +84,7 @@ final class MenuModel: ObservableObject {
     private let log = Logger(subsystem: "local.conflux.monitor", category: "Menu")
 
     init() {
+        Self.active = self
         keys.invoke = { [weak self] action in self?.invoke(action) }
         deviceChanges = devices.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         devices.activeMode = { [weak self] in self?.snapshot?.mode }
@@ -97,8 +101,8 @@ final class MenuModel: ObservableObject {
     func invoke(_ action: Action) {
         if devices.window != nil {
             if action == .input(.usbC) { devices.stopSending() }
-        } else if action == .input(.hdmi1), devices.listening {
-            guard !busy, devices.status == .connected, snapshot?.mode != nil else {
+        } else if action == .input(.hdmi1), devices.listening, !devices.pointerReceiver {
+            guard !busy, devices.status == .connected, snapshot?.mode != nil || standardReady else {
                 pane = .devices
                 return
             }
@@ -127,11 +131,16 @@ final class MenuModel: ObservableObject {
                 if name != NSApplication.didChangeScreenParametersNotification, self.sleeping != sleep {
                     self.sleeping = sleep
                     if sleep {
+                        self.completeShortcut("The Mac went to sleep.")
+                        self.windows.cancel()
                         self.queuedSource = nil
                         self.devices.sleep()
                     } else {
                         self.devices.restart()
                     }
+                }
+                if name == NSApplication.didChangeScreenParametersNotification && !self.sleeping {
+                    self.windows.screenChanged()
                 }
                 self.pending?.cancel()
                 if self.sleeping {
@@ -156,7 +165,8 @@ final class MenuModel: ObservableObject {
         let center = NotificationCenter.default
         for event in [NSApplication.didResignActiveNotification, NSApplication.willTerminateNotification] {
             let token = center.addObserver(forName: event, object: nil, queue: .main) { [weak self] _ in
-                self?.devices.stopSending()
+                // Closing the menu after arming must not cancel a pending handoff.
+                if self?.devices.window != nil { self?.devices.stopSending() }
             }
             observers.append((center, token))
         }
@@ -189,7 +199,14 @@ final class MenuModel: ObservableObject {
         case .brightness, .contrast: operation = "Updating display…"
         case nil: operation = nil
         }
+        let layout: WindowRestoration.RoundTrip?
+        if case .input(let source) = action {
+            layout = windows.begin(returning: source == .usbC)
+        } else {
+            layout = nil
+        }
         queue.async { [self] in
+            layout?.capture()
             let result = Result { try action.map(Monitor.perform) }
             let state = Result { try Monitor.status() }
             DispatchQueue.main.async { [self] in
@@ -224,6 +241,8 @@ final class MenuModel: ObservableObject {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: clear)
                     }
                 } catch { self.error = error.localizedDescription }
+                self.windows.finish(layout, success: self.error == nil)
+                self.completeShortcut(self.error)
                 if action == .input(.hdmi1) {
                     self.devices.displayReady(success: self.error == nil && self.snapshot?.mode == .single)
                 }
@@ -241,6 +260,7 @@ final class MenuModel: ObservableObject {
         guard !busy else { return }
         devices.select(.off)
         queuedSource = nil
+        windows.cancel()
         workspace.reset()
         compatibilityOutcome = .notTested
         snapshot = nil
@@ -259,7 +279,7 @@ struct MenuBarUI: View {
     @ObservedObject var keys: KeyboardShortcutManager
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
-    enum Pane { case shortcuts, devices, help, compatibility }
+    enum Pane { case shortcuts, devices, help, compatibility, windows }
     private var pane: Pane? { model.pane }
     @State private var resetTarget: Bool?
     @State private var helpTopic: HelpTopic? = .recovery
@@ -270,6 +290,7 @@ struct MenuBarUI: View {
     }
     private var mode: DisplayModeManager? { model.snapshot?.mode }
     private var status: String {
+        if model.devices.link.armed { return "Mouse Link Ready" }
         if model.standard {
             if let operation = model.operation { return operation }
             if model.workspace.issue != nil { return "Check Displays" }
@@ -373,6 +394,11 @@ struct MenuBarUI: View {
                     devices: model.devices, busy: model.busy, mode: mode, standard: model.standard)
             }
         case .help: help
+        case .windows:
+            VStack(alignment: .leading, spacing: 10) {
+                paneHeader("Restore Windows")
+                WindowRestorationPane(windows: model.windows)
+            }.padding(.vertical, 8)
         case .compatibility:
             VStack(alignment: .leading, spacing: 10) {
                 paneHeader("Compatibility")
@@ -494,7 +520,7 @@ struct MenuBarUI: View {
                 HStack(spacing: 10) {
                     input(.usbC, device: "This Mac", icon: "laptopcomputer")
                     input(
-                        .hdmi1, device: model.devices.listening ? "Linux + Input" : "Computer 2",
+                        .hdmi1, device: model.devices.listening && !model.devices.pointerReceiver ? "Linux + Input" : "Computer 2",
                         icon: "desktopcomputer"
                     )
                     .disabled(model.devices.listening && model.devices.status != .connected)
@@ -623,9 +649,17 @@ struct MenuBarUI: View {
 
     private var help: some View {
         VStack(alignment: .leading, spacing: 6) {
-            paneHeader("Monitor Help")
+            paneHeader("Help & Settings")
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
+                    LaunchAtLoginToggle()
+                    Button { model.pane = .windows } label: {
+                        HStack {
+                            Label("Restore Windows", systemImage: "macwindow.on.rectangle")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }.padding(.horizontal, 4)
+                    }
                     Button { model.pane = .compatibility } label: {
                         HStack {
                             Label("Check Compatibility", systemImage: "checklist")
@@ -659,7 +693,6 @@ struct MenuBarUI: View {
                         Divider()
                         Button("Set Up Another Monitor") { changeProfile(true) }.disabled(model.busy)
                     }
-                    LaunchAtLoginToggle()
                 }.padding(.vertical, 2)
             }
         }

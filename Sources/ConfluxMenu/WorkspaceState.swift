@@ -89,11 +89,22 @@ extension MenuModel {
     func applyWorkspace(_ preset: WorkspacePreset) {
         guard standardReady, let profile, !profile.arrivalOnly || preset == .local else { return }
         let desk = workspace.desk
-        performStandard("Switching inputs…") { check in try desk.apply(preset, canContinue: check) }
+        let returning: Bool?
+        switch preset {
+        case .local: returning = true
+        case .other: returning = false
+        case .work: returning = desk.workIsLocal
+        case .personal: returning = !desk.workIsLocal
+        case .mixed: windows.cancel(); returning = nil
+        }
+        performStandard("Switching inputs…", returning: returning) { check in
+            try desk.apply(preset, canContinue: check)
+        }
     }
 
     func returnScreen(_ route: StandardProfile) {
         guard workspace.profiles.contains(route) else { return }
+        windows.cancel()
         performStandard("Returning display…", recovering: route) {
             [try route.select(local: true, canContinue: $0)]
         }
@@ -101,7 +112,7 @@ extension MenuModel {
 
     private func performStandard(
         _ title: String, trial: StandardProfile? = nil, recovering: StandardProfile? = nil,
-        operation read: @escaping (() -> Bool) throws -> [StandardInput]
+        returning: Bool? = nil, operation read: @escaping (() -> Bool) throws -> [StandardInput]
     ) {
         guard standard, !busy, !sleeping else { return }
         busy = true
@@ -109,7 +120,9 @@ extension MenuModel {
         operation = title
         let generation = workspace.generation
         let usbGuard = devices.usbWriteGuard
+        let layout = returning.flatMap { windows.begin(returning: $0) }
         queue.async { [self] in
+            layout?.capture()
             let result = Result {
                 try read {
                     DispatchQueue.main.sync {
@@ -122,6 +135,8 @@ extension MenuModel {
                 self.operation = nil
                 guard !self.sleeping else { return }
                 guard generation == self.workspace.generation else {
+                    self.devices.stopSending()
+                    self.completeShortcut("The display setup changed.")
                     self.runStandard()
                     return
                 }
@@ -167,6 +182,11 @@ extension MenuModel {
                         self.workspace.inputs = []
                         self.error = error.localizedDescription
                     }
+                }
+                self.windows.finish(layout, success: self.error == nil && self.workspace.issue == nil)
+                self.completeShortcut(self.error ?? self.workspace.issue)
+                if returning == false {
+                    self.devices.displayReady(success: self.standardReady)
                 }
                 self.keys.configure(self.availableShortcuts)
                 if let next = self.queuedSource {

@@ -16,7 +16,7 @@ public struct CompatibilityReport {
     public init(standard: Bool, screens: [StandardInput], profiles: [StandardProfile],
                 lg: MonitorState?, outcome: CompatibilityOutcome) {
         let os = ProcessInfo.processInfo.operatingSystemVersion
-        var lines = ["Conflux 1.6.0 · macOS \(os.majorVersion).\(os.minorVersion)"]
+        var lines = ["Conflux 1.7.0 · macOS \(os.majorVersion).\(os.minorVersion)"]
         if standard {
             lines.append("Standard DDC/CI · VCP 60")
             if screens.isEmpty { lines.append("No readable standard display") }

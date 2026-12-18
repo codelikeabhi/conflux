@@ -27,8 +27,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Conflux</string>
 <key>CFBundleIconFile</key><string>Conflux.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.6.0</string>
-<key>CFBundleVersion</key><string>15</string>
+<key>CFBundleShortVersionString</key><string>1.7.0</string>
+<key>CFBundleVersion</key><string>16</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSLocalNetworkUsageDescription</key><string>Connect to the paired Linux receiver when you start keyboard and mouse sharing.</string>
@@ -36,5 +36,22 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
-codesign --force --sign - "$app"
+# SwiftPM compiles the intent types but doesn't install their discovery metadata.
+find "$PWD/Sources/ConfluxMenu" -name '*.swift' > .build/MenuSources
+find "$PWD/.build" -path '*/Release/ConfluxMenu*.build/*' -name '*.swiftconstvalues' > .build/MenuValues
+xcrun appintentsmetadataprocessor --output "$resources" \
+    --toolchain-dir "$(dirname "$(dirname "$(dirname "$(xcrun --find swiftc)")")")" \
+    --module-name ConfluxMenu --sdk-root "$(xcrun --show-sdk-path)" \
+    --xcode-version "$(xcodebuild -version | awk '/Build version/{print $3}')" \
+    --platform-family macOS --deployment-target 13.0 --target-triple arm64-apple-macosx13.0 \
+    --source-file-list .build/MenuSources --swift-const-vals-list .build/MenuValues --force
+for intent in SwitchDisplayIntent CheckDisplayIntent; do
+    grep -q "$intent" "$resources/Metadata.appintents/extract.actionsdata" || {
+        echo "Missing $intent metadata. Build with Xcode and Swift Build." >&2
+        exit 1
+    }
+done
+# macOS can index ad hoc actions but decline runtime registration without a Team ID.
+identity="${CONFLUX_SIGN_IDENTITY:--}"
+codesign --force --sign "$identity" "$app"
 codesign --verify --strict "$app"
