@@ -47,6 +47,7 @@ The GitHub downloads and Homebrew cask below still point to 1.6. [Build locally]
 
 | Feature | Where to Find It |
 |---|---|
+| [Clipboard Sync](Docs/Setup.md#clipboard-sync) | Copy on Mac, paste on Linux, or go the other way. Opt in for 30 minutes of encrypted plain-text sharing. |
 | [Linked Mouse](Docs/Linked.md) | Switch only your keyboard. Conflux can route the Mac pointer to Linux for one trip with your permission. |
 | [Apple Shortcuts](Docs/Mac.md#new-in-the-local-17-build) | Switch a display or check compatibility. Ad hoc builds may require the **Run Shell Script** fallback. |
 | [Stream Deck](Docs/StreamDeck.md) | Assign a display or workspace to a key on Mac or Windows. |
