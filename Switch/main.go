@@ -189,47 +189,8 @@ func roundTrip(hw hardware, p Profile, target int, wait func(time.Duration)) err
 	wait(4 * time.Second)
 	return change(hw, p.Screen.ID, target, p.Home, wait)
 }
-func watch(hw hardware, p Profile) error {
-	fmt.Println("Following devices. Ctrl+C stops switching.")
-	if p.Other == 0 {
-		fmt.Println("Arrival Mode selects this input only.")
-	} else {
-		fmt.Println("Switch devices about five seconds apart.")
-	}
-	var f follower
-	var last string
-	for {
-		d, err := hw.devices()
-		state, matchErr := p.seen(d)
-		if err == nil {
-			err = matchErr
-		}
-		if err != nil {
-			f = follower{}
-			if last != err.Error() {
-				fmt.Println("Paused:", err)
-				last = err.Error()
-			}
-		} else {
-			status := []string{"Both away", "Only keyboard here", "Only mouse here", "Both here"}[state]
-			if status != last {
-				fmt.Println(status)
-				last = status
-			}
-			target := f.step(p, state, time.Now())
-			if target != 0 {
-				fmt.Println("Requesting", label(target))
-				if err = request(hw, p, target, time.Sleep); err != nil {
-					return fmt.Errorf("%w. Follow stopped. Recover with the monitor's Input menu", err)
-				}
-				fmt.Println("Monitor reports", label(target))
-				// Preserve a return that happened during a slow DDC readback.
-				f.last = time.Now()
-			}
-		}
-		time.Sleep(1500 * time.Millisecond)
-	}
-}
+
+const usage = "conflux-switch [scan | setup | status | watch [--shortcuts] | shortcuts | home | other]"
 
 func action(hw hardware, cmd string) error {
 	switch cmd {
@@ -266,14 +227,14 @@ func action(hw hardware, cmd string) error {
 			fmt.Println("Connected:", clean(v.Name))
 		}
 		return nil
-	case "watch", "home", "other", "status":
+	case "watch", "home", "other", "status", "shortcuts", "watch --shortcuts":
 		p, err := load()
 		if err != nil {
 			return err
 		}
 		switch cmd {
-		case "watch":
-			return watch(hw, p)
+		case "watch", "shortcuts", "watch --shortcuts":
+			return listen(hw, p, cmd != "shortcuts", cmd != "watch")
 		case "home":
 			return request(hw, p, p.Home, time.Sleep)
 		case "other":
@@ -294,14 +255,17 @@ func action(hw hardware, cmd string) error {
 			return nil
 		}
 	default:
-		return errors.New("usage: conflux-switch [scan | setup | status | watch | home | other]")
+		return errors.New(usage)
 	}
 }
 func menu(hw hardware) {
 	args := os.Args[1:]
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "help") {
-		fmt.Println("conflux-switch [scan | setup | status | watch | home | other]")
+		fmt.Println(usage)
 		return
+	}
+	if len(args) == 2 && args[0] == "watch" && args[1] == "--shortcuts" {
+		args = []string{"watch --shortcuts"}
 	}
 	if len(args) > 0 {
 		if len(args) != 1 {
@@ -316,11 +280,21 @@ func menu(hw hardware) {
 	}
 	fmt.Println("Conflux • Bluetooth Monitor Switching")
 	for {
-		n, err := choose("Choose an Action", []string{"Check Compatibility (Read Only)", "Set Up Devices and Monitor", "Follow Devices", "View Setup", "This Computer", "Other Computer", "Quit"})
-		if err != nil || n == 6 {
+		n, err := choose("Choose an Action", []string{"Check Compatibility (Read Only)", "Set Up Devices and Monitor", "Follow Devices", "View Setup", "This Computer", "Other Computer", "Keyboard Shortcuts", "Quit"})
+		if err != nil || n == 7 {
 			return
 		}
-		if err = action(hw, []string{"scan", "setup", "watch", "status", "home", "other"}[n]); err != nil {
+		commands := []string{"scan", "setup", "watch", "status", "home", "other", "shortcuts"}
+		if n == 6 {
+			option, e := choose("Keyboard Shortcuts", []string{"Shortcuts Only", "Shortcuts + Bluetooth Follow"})
+			if e != nil {
+				continue
+			}
+			if option == 1 {
+				commands[n] = "watch --shortcuts"
+			}
+		}
+		if err = action(hw, commands[n]); err != nil {
 			if errors.Is(err, io.EOF) {
 				return
 			}
