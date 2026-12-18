@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"strings"
 	"testing"
@@ -50,5 +51,32 @@ func TestClipboardLoginUnit(t *testing.T) {
 		if retryDelay(i) != time.Duration(n)*time.Second {
 			t.Fatal(i)
 		}
+	}
+}
+
+func TestClipboardLateDesktop(t *testing.T) {
+	for _, key := range []string{"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "CONFLUX_OTHER"} {
+		t.Setenv(key, "")
+	}
+	calls := 0
+	err := waitForDesktop(context.Background(), func() []string {
+		calls++
+		if calls < 3 {
+			return nil
+		}
+		return []string{"CONFLUX_OTHER=ignored", "WAYLAND_DISPLAY=wayland-2", "DISPLAY=:1", "XAUTHORITY=/tmp/auth"}
+	}, time.Millisecond)
+	if err != nil || calls != 3 || os.Getenv("WAYLAND_DISPLAY") != "wayland-2" || os.Getenv("CONFLUX_OTHER") != "" || os.Getenv("XAUTHORITY") != "/tmp/auth" {
+		t.Fatal("failed delayed login")
+	}
+	if err = waitForDesktop(context.Background(), func() []string { t.Fatal("unneeded query"); return nil }, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("DISPLAY", "")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if waitForDesktop(ctx, func() []string { return nil }, time.Second) != context.Canceled {
+		t.Fatal("cancellation ignored")
 	}
 }

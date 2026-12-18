@@ -233,7 +233,13 @@ func clipStatus(text string) {
 
 func clipSummary() string {
 	if clipControl("is-active", "--quiet", clipUnit) != nil {
-		return "Paused"
+		if clipControl("is-enabled", "--quiet", clipUnit) != nil {
+			return "Paused"
+		}
+		if clipControl("is-active", "--quiet", "graphical-session.target") != nil {
+			return "Waiting for desktop"
+		}
+		return "Reconnecting"
 	}
 	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" {
 		if data, err := os.ReadFile(filepath.Join(dir, "conflux-clipboard.status")); err == nil {
@@ -254,6 +260,56 @@ func screenLocked(bus *dbus.Conn) bool {
 	return err == nil && active
 }
 
+// KDE can activate graphical-session.target before it publishes the display
+// to the user service manager. Wait for that session instead of guessing a
+// socket or using the SSH session that installed the service.
+func sessionDisplay(ctx context.Context, bus *dbus.Conn) []string {
+	if bus == nil {
+		return nil
+	}
+	request, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	var env dbus.Variant
+	manager := bus.Object("org.freedesktop.systemd1", "/org/freedesktop/systemd1")
+	if manager.CallWithContext(request, "org.freedesktop.DBus.Properties.Get", 0, "org.freedesktop.systemd1.Manager", "Environment").Store(&env) != nil {
+		return nil
+	}
+	values, _ := env.Value().([]string)
+	return values
+}
+
+func waitForDesktop(ctx context.Context, read func() []string, interval time.Duration) error {
+	if os.Getenv("WAYLAND_DISPLAY") != "" || os.Getenv("DISPLAY") != "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	for ctx.Err() == nil {
+		// Only import display connection fields. Never log session data.
+		for _, entry := range read() {
+			name, value, ok := strings.Cut(entry, "=")
+			if !ok || value == "" {
+				continue
+			}
+			switch name {
+			case "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY":
+				if err := os.Setenv(name, value); err != nil {
+					return err
+				}
+			}
+		}
+		if os.Getenv("WAYLAND_DISPLAY") != "" || os.Getenv("DISPLAY") != "" {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(interval):
+		}
+	}
+	return ctx.Err()
+}
+
 func runClipboard(ctx context.Context) error {
 	path, _, err := clipPaths()
 	if err != nil {
@@ -272,13 +328,20 @@ func runClipboard(ctx context.Context) error {
 		return err
 	}
 	defer lock.Close()
-	d, err := localClipboard()
-	if err != nil {
-		return err
-	}
 	bus, _ := dbus.ConnectSessionBus()
 	if bus != nil {
 		defer bus.Close()
+	}
+	clipStatus("Waiting for desktop")
+	if err = waitForDesktop(ctx, func() []string { return sessionDisplay(ctx, bus) }, time.Second); err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		return errors.New("desktop did not publish a display")
+	}
+	d, err := localClipboard()
+	if err != nil {
+		return err
 	}
 	clipStatus("Connecting")
 	defer clipStatus("Paused")
