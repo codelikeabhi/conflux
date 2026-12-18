@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src ws://127.0.0.1:*; style-src 'unsafe-inline'">
+<title>Conflux</title>
+<style>
+  :root { color-scheme:dark; font:13px/1.45 system-ui; color:#eee }
+  body { margin:8px 16px }
+  label { font-weight:600 }
+  select, input, button { font:inherit; border-radius:6px; background:#333; color:#fff; border:1px solid #666; padding:6px }
+  select, input { display:block; margin:6px 0; box-sizing:border-box; width:100% }
+  button { cursor:pointer }
+  p { margin:8px 0; color:#ddd }
+  #feedback { color:#ffb579 }
+</style>
+<label for="destination">Destination</label>
+<select id="destination" disabled><option value="">Choose a Destination…</option></select>
+<p id="instructions"></p>
+<div id="windows" hidden>
+  <label for="path">Conflux Switch for All Keys</label>
+  <input type="text" id="path" spellcheck="false" placeholder="C:\Apps\Conflux\conflux-switch.exe">
+  <button id="save">Save Path</button>
+  <p>Only use your trusted copy of conflux-switch.exe.</p>
+</div>
+<p id="feedback" role="status"></p>
+<script src="choices.js"></script>
+<script src="inspector.js"></script>
+</html>

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "io.github.codelikeabhi.conflux",
+  "Name": "Conflux",
+  "Author": "Conflux",
+  "Version": "1.7.0.0",
+  "Description": "Switch your monitor or a saved workspace with a single key. Requires the Conflux command-line tool.",
+  "URL": "https://github.com/codelikeabhi/conflux",
+  "Icon": "images/plugin",
+  "Category": "Conflux",
+  "CategoryIcon": "images/action",
+  "SDKVersion": 2,
+  "CodePath": "plugin.js",
+  "Nodejs": {
+    "Version": "24"
+  },
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "13"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": [
+    {
+      "Name": "Switch Display",
+      "UUID": "io.github.codelikeabhi.conflux.switch",
+      "Icon": "images/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "Tooltip": "Request a saved display route or an LG input from Conflux.",
+      "PropertyInspectorPath": "inspector.html",
+      "States": [
+        {
+          "Image": "images/key",
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "FontStyle": "Bold"
+        }
+      ]
+    }
+  ]
+}
