@@ -108,8 +108,15 @@ final class MenuModel: ObservableObject {
         }
     }
 
+    var availableShortcuts: [Shortcut] {
+        guard standard else { return Shortcut.allCases }
+        guard let profile else { return [] }
+        return profile.arrivalOnly ? [.mac] : [.mac, .linux]
+    }
+
     func start() {
         guard observers.isEmpty else { return }
+        keys.configure(availableShortcuts)
         devices.restart()
         let ws = NSWorkspace.shared.notificationCenter
         func observe(_ center: NotificationCenter, _ name: Notification.Name, sleep: Bool) {
@@ -231,6 +238,7 @@ final class MenuModel: ObservableObject {
         pane = nil
         devices.arrivalOnly = false
         standard = enabled
+        keys.configure(availableShortcuts)
         UserDefaults.standard.removeObject(forKey: "standardProfile")
         UserDefaults.standard.set(enabled, forKey: "standardDDC")
         run()
@@ -239,6 +247,7 @@ final class MenuModel: ObservableObject {
     func confirmTest() {
         guard let tested, tested.id == input?.id, tested.home == input?.current, !busy else { return }
         profile = tested
+        keys.configure(availableShortcuts)
         UserDefaults.standard.set(try? JSONEncoder().encode(tested), forKey: "standardProfile")
         devices.arrivalOnly = tested.arrivalOnly
         devices.restart()
@@ -594,11 +603,7 @@ struct MenuBarUI: View {
             Text("⌃ Control     ⌥ Option     ⌘ Command")
                 .font(.system(size: 12)).foregroundStyle(detailColor)
             Divider()
-            ForEach(
-                Shortcut.allCases.filter {
-                    !model.standard || $0 == .mac || ($0 == .linux && model.profile?.arrivalOnly == false)
-                }
-            ) { item in
+            ForEach(model.availableShortcuts) { item in
                 HStack {
                     Text(model.standard ? (item == .mac ? "This Mac" : "Other Computer") : item.title)
                     Spacer()
@@ -630,7 +635,9 @@ struct MenuBarUI: View {
                 heading("Missing Inputs?")
                 Text("Enable DDC/CI and use full screen.").foregroundStyle(detailColor)
                 HStack {
-                    Button("Reset Inputs") { model.useStandard(true) }
+                    if model.profile != nil {
+                        Button("Reset Inputs") { model.useStandard(true) }
+                    }
                     Button("Use LG 34U640B") { model.useStandard(false) }
                 }.disabled(model.busy)
             } else {
@@ -670,12 +677,22 @@ struct MenuBarUI: View {
     private var footer: some View {
         GlassGroup {
             HStack(spacing: 4) {
-                footerButton("Shortcuts", icon: "keyboard", target: .shortcuts)
-                footerButton("Devices", icon: "computermouse", target: .devices)
+                if !model.availableShortcuts.isEmpty {
+                    footerButton("Shortcuts", icon: "keyboard", target: .shortcuts)
+                    footerButton("Devices", icon: "computermouse", target: .devices)
+                }
                 footerButton("Help", icon: "questionmark.circle", target: .help)
                 Spacer()
-                Button("Quit") { NSApp.terminate(nil) }
-                    .buttonStyle(PanelButton(padded: true)).keyboardShortcut("q")
+                Button {
+                    NSApp.terminate(nil)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "xmark.circle").accessibilityHidden(true)
+                        Text("Quit")
+                    }
+                }
+                .buttonStyle(PanelButton(padded: true)).keyboardShortcut("q")
+                .help("Quit Conflux (⌘Q)")
             }
         }
         .font(.system(size: 12, weight: .medium))

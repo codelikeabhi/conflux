@@ -99,8 +99,8 @@ final class MonitorDiscovery {
         guard let match else {
             throw MonitorError(
                 external
-                    ? "LG identity or service unavailable. Check USB-C and retry."
-                    : "LG disconnected or asleep.")
+                    ? "Check the LG’s USB-C cable or set up another monitor."
+                    : "Wake the monitor or check its cable.")
         }
         let support = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask,

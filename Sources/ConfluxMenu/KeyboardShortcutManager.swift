@@ -46,7 +46,17 @@ final class KeyboardShortcutManager: ObservableObject {
             warning = "Global shortcuts unavailable."
             return
         }
-        for item in Shortcut.allCases {
+    }
+
+    // Release unavailable actions without changing the user's saved keys.
+    func configure(_ available: [Shortcut]) {
+        guard handler != nil else { return }
+        for item in Shortcut.allCases where !available.contains(item) {
+            if let old = refs.removeValue(forKey: item) { UnregisterEventHotKey(old) }
+            selected[item] = nil
+        }
+        warning = nil
+        for item in available {
             let saved = UserDefaults.standard.object(forKey: item.title) as? Int
             let defaultKey: Int
             switch item {
@@ -54,12 +64,17 @@ final class KeyboardShortcutManager: ObservableObject {
             case .pbp: defaultKey = 12
             case .closePIP: defaultKey = 15
             }
-            bind(item, to: saved ?? defaultKey)
+            bind(item, to: saved ?? defaultKey, restoring: true)
         }
     }
 
-    func bind(_ item: Shortcut, to index: Int) {
+    func bind(_ item: Shortcut, to index: Int, restoring: Bool = false) {
         guard Self.keys.indices.contains(index), selected[item] != index else { return }
+        guard handler != nil else { return }
+        if index > 0, selected.values.contains(index) {
+            warning = "Key already in use. Choose another key."
+            return
+        }
         var replacement: EventHotKeyRef?
         if index > 0 {
             let id = EventHotKeyID(signature: 0x4346_4C58, id: UInt32(item.id))
@@ -68,15 +83,17 @@ final class KeyboardShortcutManager: ObservableObject {
                     UInt32(Self.codes[index]), UInt32(controlKey | optionKey | cmdKey),
                     id, GetApplicationEventTarget(), 0, &replacement) == noErr
             else {
-                warning = "\(item.title) shortcut unavailable. Choose another key."
+                warning = "Shortcut unavailable. Choose another key."
                 return
             }
         }
         if let old = refs[item] { UnregisterEventHotKey(old) }
         refs[item] = replacement
         selected[item] = index
-        UserDefaults.standard.set(index, forKey: item.title)
-        warning = nil
+        if !restoring {
+            UserDefaults.standard.set(index, forKey: item.title)
+            warning = nil
+        }
     }
     deinit {
         refs.values.forEach { UnregisterEventHotKey($0) }
