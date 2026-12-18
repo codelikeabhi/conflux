@@ -94,7 +94,14 @@ func setupPair(ctx context.Context, host string, frames pairingFrames, approve f
 		return clipPair{}, fmt.Errorf("cannot open the pairing port: %w", err)
 	}
 	defer l.Close()
-	return hostPair(ctx, l, frames, approve)
+	kind := "pair"
+	if frames == temporaryFrames {
+		kind = "temporary"
+	}
+	announce, stop := context.WithCancel(ctx)
+	defer stop()
+	advertiseNearby(announce, kind)
+	return hostPair(ctx, l, frames, func(code string) bool { stop(); return approve(code) })
 }
 
 func hostPair(ctx context.Context, l net.Listener, frames pairingFrames, approve func(string) bool) (clipPair, error) {

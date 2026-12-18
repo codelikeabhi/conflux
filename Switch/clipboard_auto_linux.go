@@ -495,11 +495,21 @@ func (p platform) clipboardUI() error {
 			}
 			defer finish()
 		} else {
-			result, e := zenity("--entry", "--text=Enter the address shown on the host.", "--entry-text=").Output()
-			if e != nil {
-				return canceled
+			kind := "pair"
+			if choice >= 2 {
+				kind = "temporary"
 			}
-			host = strings.TrimSpace(string(result))
+			host, e = pickNearby(p, kind)
+			if e != nil {
+				return e
+			}
+			if host == "" {
+				result, e := zenity("--entry", "--text=Enter the address shown on the host.", "--entry-text=").Output()
+				if e != nil {
+					return canceled
+				}
+				host = strings.TrimSpace(string(result))
+			}
 			if !validHost(host) {
 				return errors.New("enter a hostname or IP address")
 			}

@@ -17,6 +17,7 @@ public final class ClipboardPairing: ObservableObject {
     private var approval: String { temporary ? "ONCE" : "SAVE" }
     private var completion: String { temporary ? "OK30" : "DONE" }
     private var attempt: UUID?
+    private let beacon = NearbyBeacon()
     private var peerPin: String?
     var port: NWEndpoint.Port? { server?.port }
     private var server: NWListener?
@@ -84,6 +85,7 @@ public final class ClipboardPairing: ObservableObject {
             active = true
             listener.stateUpdateHandler = { [weak self, weak listener] state in
                 guard let self, let listener, self.server === listener else { return }
+                if case .ready = state, port == 24802 { self.beacon.start(temporary ? .temporary : .pair) }
                 if case .failed = state { self.cancel("Check Local Network and TCP 24802.") }
             }
             listener.newConnectionHandler = { [weak self, weak listener] connection in
@@ -91,6 +93,7 @@ public final class ClipboardPairing: ObservableObject {
                     connection.cancel()
                     return
                 }
+                self.beacon.stop()
                 self.connect(connection, ownPin: identity.fingerprint)
             }
             listener.start(queue: .main)
@@ -188,6 +191,7 @@ public final class ClipboardPairing: ObservableObject {
     }
 
     public func cancel(_ reason: String = "") {
+        beacon.stop()
         attempt = nil
         timeout?.cancel()
         timeout = nil

@@ -43,3 +43,10 @@ xcuserdata/
 !/Docs/WindowsOnMac.md
 !/Docs/StreamDeck.md
 !/Docs/Linked.md
+
+!/Docs/Diagnostics.md
+!/Docs/CompatibilityDatabase.md
+!/Docs/Transfers.md
+!/Docs/Preview18.md
+__pycache__/
+!/Docs/Updates.md

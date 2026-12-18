@@ -277,9 +277,21 @@ func (p platform) clipboardUI() error {
 			args[0] = "temporary"
 			host = ""
 		}
-		d := winDialog{panel: panel{title: "Host Address", details: "Enter the local hostname or IP address displayed by the other computer.", accept: "Continue"}, entry: &host}
-		if _, err := d.open(); err != nil {
-			return err
+		if cmd != "address" {
+			kind := "pair"
+			if cmd == "tempjoin" {
+				kind = "temporary"
+			}
+			host, err = pickNearby(p, kind)
+			if err != nil {
+				return err
+			}
+		}
+		if host == "" || cmd == "address" {
+			d := winDialog{panel: panel{title: "Host Address", details: "Enter the local hostname or IP address displayed by the other computer.", accept: "Continue"}, entry: &host}
+			if _, err := d.open(); err != nil {
+				return err
+			}
 		}
 		if !validHost(host) {
 			return errors.New("enter a hostname or IP address without a port")
