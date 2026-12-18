@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1120" height="340" viewBox="0 0 1120 340" role="img" aria-labelledby="title desc">
+  <title id="title">One desk, two computers</title>
+  <desc id="desc">A keyboard and mouse below a wide monitor. Two laptops feed the display over USB-C and HDMI. A glowing orange line shows the selected USB-C input.</desc>
+  <defs>
+    <radialGradient id="glow" cx=".46" cy=".46" r=".67">
+      <stop stop-color="#502c32"/><stop offset=".63" stop-color="#211c29"/><stop offset="1" stop-color="#12131e"/>
+    </radialGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#cec5cc"/><stop offset=".45" stop-color="#696372"/><stop offset="1" stop-color="#403946"/>
+    </linearGradient>
+    <linearGradient id="sky" x2=".25" y2="1">
+      <stop stop-color="#e33754"/><stop offset=".55" stop-color="#ff7135"/><stop offset="1" stop-color="#ffc661"/>
+    </linearGradient>
+    <linearGradient id="dusk" x2="1" y2=".2">
+      <stop stop-color="#352442"/><stop offset="1" stop-color="#bc3954"/>
+    </linearGradient>
+    <pattern id="keys" width="15" height="12" patternUnits="userSpaceOnUse">
+      <rect x="1" y="1" width="13" height="10" rx="2" fill="#514956"/>
+    </pattern>
+    <g id="landscape">
+      <rect width="480" height="180" fill="url(#sky)"/>
+      <circle cx="289" cy="91" r="54" fill="#ffedba"/>
+      <path d="M0 86 Q72 88 130 132 T270 131 Q370 54 480 81 V180 H0Z" fill="#ed5041"/>
+      <path d="M0 47 C103 50 143 129 247 150 S395 120 480 105 V180 H0Z" fill="#c3314d"/>
+      <path d="M0 152 C200 199 267 140 361 91 Q419 61 480 57 V180 H0Z" fill="url(#dusk)"/>
+      <path d="M0 98 C109 90 154 197 311 146 S432 92 480 97 V180 H0Z" fill="#43213c"/>
+      <path d="M0 146 C120 91 198 190 357 163 Q432 150 480 123 V180 H0Z" fill="#211c30"/>
+    </g>
+    <g id="laptop">
+      <rect width="182" height="118" rx="9" fill="#11111a" stroke="url(#rim)" stroke-width="2"/>
+      <path d="M-16 116 H198 Q197 125 187 125 H-5 Q-15 125 -16 116" fill="url(#rim)"/>
+      <path d="M66 116 H116 Q115 120 111 120 H71 Q67 120 66 116" fill="#504853"/>
+    </g>
+  </defs>
+  <rect width="1120" height="340" rx="28" fill="url(#glow)"/>
+  <g fill="none" stroke-width="3">
+    <path d="M222 171 H314" stroke="#ff9054"/>
+    <path d="M806 171 H898" stroke="#958799" stroke-dasharray="5 6"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-size="15" font-weight="600" text-anchor="middle">
+    <text x="268" y="154" fill="#ffb778">USB-C</text>
+    <text x="852" y="154" fill="#e3d7e8">HDMI</text>
+  </g>
+  <g transform="translate(40 107)">
+    <use xlink:href="#laptop"/>
+    <svg x="6" y="6" width="170" height="104" viewBox="88 0 294 180" overflow="hidden"><use xlink:href="#landscape"/></svg>
+  </g>
+  <g transform="translate(898 107)">
+    <use xlink:href="#laptop"/>
+    <rect x="6" y="6" width="170" height="104" fill="#31243e"/>
+    <rect x="19" y="21" width="144" height="74" rx="5" fill="#151520"/>
+    <path d="M28 30h1m6 0h1m6 0h1" stroke="#ff8170" stroke-width="4" stroke-linecap="round"/>
+    <path d="M29 45l5 4-5 4m10 0h8" fill="none" stroke="#ffbf78" stroke-width="2"/>
+    <path d="M29 65h80m-80 8h45" stroke="#9985ad" stroke-width="3"/>
+  </g>
+  <path d="M538 214 H582 L587 246 H533Z" fill="url(#rim)"/>
+  <rect x="485" y="244" width="150" height="6" rx="3" fill="url(#rim)"/>
+  <rect x="312" y="29" width="496" height="198" rx="14" stroke="url(#rim)" stroke-width="2" fill="#100f19"/>
+  <use xlink:href="#landscape" x="320" y="37"/>
+  <circle cx="560" cy="222" r="1.7" fill="#ffaf61"/>
+  <g transform="translate(421 268)">
+    <rect width="218" height="48" rx="7" stroke="#998996" fill="#282634"/>
+    <rect x="4" y="5" width="210" height="36" fill="url(#keys)" transform="translate(0 1)"/>
+    <rect x="63" y="36" width="90" height="8" rx="2" fill="#847582"/>
+    <rect x="6" y="5" width="12" height="9" rx="2" fill="#ff8146"/>
+    <rect x="242" y="-3" width="33" height="53" rx="16" stroke="#aa97a6" fill="#393544"/>
+    <rect x="257" y="4" width="3" height="11" rx="1.5" fill="#ff8146"/>
+  </g>
+</svg>
