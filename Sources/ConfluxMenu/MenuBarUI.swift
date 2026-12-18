@@ -777,11 +777,11 @@ struct MenuBarUI: View {
                     footerButton("Devices", icon: "computermouse", target: .devices)
                 }
                 footerButton("Help", icon: "questionmark.circle", target: .help)
-                Spacer()
+                Spacer(minLength: 0)
                 Button {
                     NSApp.terminate(nil)
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 4) {
                         Image(systemName: "xmark.circle").accessibilityHidden(true)
                         Text("Quit")
                     }
@@ -792,14 +792,14 @@ struct MenuBarUI: View {
         }
         .font(.system(size: 12, weight: .medium))
         .foregroundStyle(detailColor)
-        .padding(.horizontal, -6)
+        .lineLimit(1).minimumScaleFactor(0.92)
     }
 
     private func footerButton(_ name: String, icon: String, target: Pane) -> some View {
         Button {
             model.toggle(target)
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 Image(systemName: icon)
                 Text(name)
             }

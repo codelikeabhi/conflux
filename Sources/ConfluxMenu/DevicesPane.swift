@@ -10,7 +10,7 @@ struct DevicesPane: View {
     private var detail: Color { Color(white: scheme == .dark ? 0.84 : 0.29) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 3) {
                 ForEach(DeviceManager.Mode.allCases.filter { !devices.arrivalOnly || $0 != .network }, id: \.self) {
                     choice in
@@ -20,30 +20,71 @@ struct DevicesPane: View {
                     } label: {
                         Text(choice.rawValue).font(.system(size: 13, weight: .semibold))
                             .lineLimit(1).minimumScaleFactor(0.92)
-                            .frame(maxWidth: .infinity, minHeight: 28)
+                            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 30)
                     }.buttonStyle(PanelButton(selected: devices.mode == choice))
+                    .accessibilityAddTraits(devices.mode == choice ? .isSelected : [])
                 }
             }
             .padding(3).background(
                 Color.primary.opacity(0.075),
                 in: RoundedRectangle(cornerRadius: PanelButton.radius + 3, style: .continuous))
-            if devices.mode == .network {
-                network
-            } else if devices.mode == .usb {
-                usb
-            } else {
+            // Keep the selector fixed as instructions and device counts change.
+            ViewThatFits(in: .vertical) {
+                detailPane
+                ScrollView { detailPane }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .padding(.vertical, 14)
+        .font(.system(size: 13))
+        .onAppear { if devices.mode != .usb { devices.sample() } }
+    }
+
+    @ViewBuilder private var detailPane: some View {
+        switch devices.mode {
+        case .network:
+            network
+        case .usb:
+            usb
+        case .off, .bluetooth:
+            VStack(alignment: .leading, spacing: 14) {
                 PanelRows {
-                    peripheral(true, devices.keyboard, devices.pair?.keyboard).frame(height: 43)
+                    peripheral(true, devices.keyboard, devices.pair?.keyboard).frame(height: 49)
                     Divider()
-                    peripheral(false, devices.mouse, devices.pair?.mouse).frame(height: 43)
+                    peripheral(false, devices.mouse, devices.pair?.mouse).frame(height: 49)
                 }
                 Text(devices.mode == .off ? "Switch inputs manually." : bluetoothHint)
-                    .font(.system(size: 13)).foregroundStyle(detail)
+                    .foregroundStyle(detail).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity).multilineTextAlignment(.center)
             }
         }
-        .font(.system(size: 12))
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear { if devices.mode != .usb { devices.sample() } }
+    }
+
+    private func usbStep(_ title: String, hint: String, learning: Bool) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            HStack(spacing: 12) {
+                Image(systemName: "laptopcomputer")
+                Image(systemName: learning ? "arrow.left.arrow.right" : "cable.connector.horizontal")
+                    .font(.system(size: 21, weight: .medium)).foregroundStyle(Color.accentColor)
+                Image(systemName: "desktopcomputer")
+            }
+            .font(.system(size: 28, weight: .light))
+            .accessibilityHidden(true)
+            .frame(height: 34)
+            Text(title).font(.system(size: 15, weight: .semibold)).padding(.top, 8)
+            Text(hint).foregroundStyle(detail)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10).padding(.top, 5)
+            Spacer(minLength: 12)
+            Button {
+                if learning { devices.stopUSB() } else { devices.learnUSB() }
+            } label: {
+                Text(learning ? "Cancel" : "Learn Switch")
+                    .fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 38)
+            }.buttonStyle(PanelButton(selected: !learning, tile: true))
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var usb: some View {
@@ -54,44 +95,35 @@ struct DevicesPane: View {
             standard ? "Finish monitor setup to enable USB Follow." : "Choose Single to use USB Follow."
         return VStack(alignment: .leading, spacing: 10) {
             if let learning = devices.usbLearning {
-                Label(
+                usbStep(
                     learning.waitingForReturn ? "Return to This Mac" : "Switch to the Other Computer",
-                    systemImage: "arrow.left.arrow.right"
-                ).fontWeight(.semibold)
-                Text(
-                    learning.waitingForReturn
+                    hint: learning.waitingForReturn
                         ? "Switch back and wait for the group to reconnect."
-                        : "Press the USB switch and wait 8 seconds. The display stays here."
-                )
-                .foregroundStyle(detail)
-                Button("Cancel") { devices.stopUSB() }
+                        : "Press the USB switch and wait 8 seconds. The display stays here.",
+                    learning: true)
             } else if group.isEmpty {
-                Label("USB Switch Follow", systemImage: "cable.connector").fontWeight(.semibold)
-                Text(
-                    devices.message
-                        ?? "Connect the USB switch here. Eject storage on the switch first."
-                )
-                .foregroundStyle(detail)
-                Button("Learn Switch") { devices.learnUSB() }
-                    .buttonStyle(PanelButton(selected: true, padded: true))
+                usbStep("USB Switch Follow",
+                    hint: devices.message ?? "Connect the switch to this Mac. Eject any storage on the switch before you start.",
+                    learning: false)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(group) { item in
                             HStack {
-                                Label(item.name, systemImage: "cable.connector").lineLimit(1)
+                                Label(item.name, systemImage: "cable.connector.horizontal").lineLimit(1)
                                 Spacer()
                                 if group.filter({ $0.name == item.name }).count > 1 {
                                     Text(item.port).font(.system(size: 11, design: .monospaced))
                                         .foregroundStyle(detail)
                                 }
-                            }.frame(height: 19)
+                            }.frame(height: 25)
                         }
                     }
                 }
-                .frame(height: CGFloat(min(3, group.count)) * 22)
+                .frame(height: CGFloat(min(3, group.count)) * 28)
                 if devices.usbEnabled {
                     Text(ready ? devices.usbStatus : hint).foregroundStyle(detail)
+                    Spacer(minLength: 0)
                     HStack {
                         Button("Pause") { devices.stopUSB() }
                         Spacer()
@@ -107,6 +139,7 @@ struct DevicesPane: View {
                                     : "Check the group. Unplugging all these devices can also switch the display.")
                     )
                     .foregroundStyle(detail)
+                    Spacer(minLength: 0)
                     HStack {
                         Button(learned ? "Cancel" : "Forget Group") { devices.stopUSB(forget: !learned) }
                         Spacer()
@@ -159,7 +192,7 @@ struct DevicesPane: View {
                     .lineLimit(1)
             }
             .accessibilityLabel(keyboard ? "Keyboard" : "Mouse")
-            .controlSize(.regular).frame(maxWidth: 178)
+            .controlSize(.regular).frame(maxWidth: 176, alignment: .leading)
             Spacer()
             Circle().fill(connected == true ? Color.green : .secondary).frame(width: 7, height: 7)
             Text(connected.map { $0 ? "On Mac" : "Away" } ?? "—").foregroundStyle(detail).lineLimit(1)
@@ -219,6 +252,9 @@ struct DevicesPane: View {
                     }
                 }
                 FingerprintField(pin: $devices.pin) { devices.message = nil }
+                Text(devices.message ?? pinHint).foregroundStyle(devices.message == nil ? detail : .orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
                 HStack {
                     Button("Start Listening") { devices.startListening() }
                         .buttonStyle(PanelButton(selected: true, padded: true))
@@ -231,11 +267,8 @@ struct DevicesPane: View {
                         UserDefaults.standard.removeObject(forKey: "receiverPin")
                     }.disabled(devices.pin.isEmpty)
                 }
-                if devices.message == nil {
-                    Text(pinHint).foregroundStyle(detail).lineLimit(2)
-                }
             }
-            if let problem = devices.message {
+            if devices.listening, let problem = devices.message {
                 Text(problem).foregroundStyle(.orange).lineLimit(2)
             }
         }.font(.system(size: 13))
