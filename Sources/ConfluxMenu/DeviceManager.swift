@@ -12,6 +12,26 @@ final class DeviceManager: ObservableObject {
     @Published private(set) var mode: Mode =
         UserDefaults.standard.bool(forKey: "followBluetooth") ? .bluetooth : .off
     @Published private(set) var pair: BluetoothPair?
+    @Published private(set) var available: [Peripheral] = []
+    @Published private(set) var keyboard = saved("keyboard")
+    @Published private(set) var mouse = saved("mouse")
+    private static func saved(_ role: String) -> Peripheral? {
+        guard let data = UserDefaults.standard.data(forKey: "peripheral." + role) else { return nil }
+        return try? JSONDecoder().decode(Peripheral.self, from: data)
+    }
+    func choose(_ device: Peripheral) {
+        resetQueue?()
+        confirmation?.cancel()
+        following = BluetoothFollow()
+        remember(device)
+        sample()
+    }
+    private func remember(_ device: Peripheral) {
+        if device.keyboard { keyboard = device } else { mouse = device }
+        UserDefaults.standard.set(
+            try? JSONEncoder().encode(device),
+            forKey: "peripheral." + (device.keyboard ? "keyboard" : "mouse"))
+    }
     @Published private(set) var following = BluetoothFollow()
     @Published private(set) var status: SharingServer.Status = .stopped
     @Published private(set) var identity: SharingIdentity?
@@ -22,6 +42,8 @@ final class DeviceManager: ObservableObject {
     var request: ((InputSourceManager) -> Void)?
     var resetQueue: (() -> Void)?
     var activeMode: (() -> DisplayModeManager?)?
+    var standardReady: (() -> Bool)?
+    var arrivalOnly = false
     var host: String {
         (SCDynamicStoreCopyLocalHostName(nil) as String?).map { $0 + ".local" } ?? "Mac IP address"
     }
@@ -88,15 +110,27 @@ final class DeviceManager: ObservableObject {
 
     func sample() {
         guard !asleep else { return }
-        let current = BluetoothPair.connected()
+        let detected = BluetoothPair.available()
+        if let detected, detected != available {
+            available = detected
+            for isKeyboard in [true, false] {
+                let candidates = detected.filter { $0.keyboard == isKeyboard }
+                if candidates.count == 1, (isKeyboard ? keyboard : mouse) == nil {
+                    remember(candidates[0])
+                }
+            }
+        }
+        let current = detected.flatMap { BluetoothPair.match($0, keyboard: keyboard, mouse: mouse) }
         if current != pair { pair = current }
         guard mode == .bluetooth else { return }
         let previous = following
         var next = previous
-        let target = next.update(current, at: ProcessInfo.processInfo.systemUptime)
+        let target = next.update(current, at: ProcessInfo.processInfo.systemUptime, arrivalOnly: arrivalOnly)
         if next != previous {
             following = next
-            log.info("Keyboard on Mac: \(current?.keyboard == true), mouse on Mac: \(current?.mouse == true), ready: \(next.ready), waiting for second: \(next.waitingForSecond), checking departure: \(next.awaitingConfirmation)")
+            log.info(
+                "Keyboard on Mac: \(current?.keyboard == true), mouse on Mac: \(current?.mouse == true), ready: \(next.ready), waiting for second: \(next.waitingForSecond), checking departure: \(next.awaitingConfirmation)"
+            )
         }
         if following.awaitingConfirmation && !previous.awaitingConfirmation {
             confirmation?.cancel()
@@ -105,7 +139,7 @@ final class DeviceManager: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.05, execute: item)
         }
         if let target {
-            if activeMode?() == .single {
+            if activeMode?() == .single || standardReady?() == true {
                 log.info("Bluetooth requested \(target.name, privacy: .public)")
                 request?(target)
             } else {

@@ -16,7 +16,7 @@ final class BluetoothObserver {
         for event in [kIOFirstMatchNotification, kIOTerminatedNotification] {
             var iterator: io_iterator_t = 0
             let result = IOServiceAddMatchingNotification(
-                port, event, IOServiceMatching("IOHIDUserDevice"),
+                port, event, IOServiceMatching("IOHIDDevice"),
                 { context, iterator in
                     guard let context else { return }
                     let owner = Unmanaged<BluetoothObserver>.fromOpaque(context).takeUnretainedValue()

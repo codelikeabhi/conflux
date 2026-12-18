@@ -3,6 +3,17 @@ import ConfluxKit
 import OSLog
 import SwiftUI
 
+enum Brand {
+    static let mark = Bundle.main.url(forResource: "Mark", withExtension: "png").flatMap(
+        NSImage.init(contentsOf:))
+    static let menuIcon: NSImage? = {
+        guard let icon = mark?.copy() as? NSImage else { return nil }
+        icon.size = NSSize(width: 20, height: 20)
+        icon.isTemplate = true
+        return icon
+    }()
+}
+
 @main
 struct ConfluxMenu: App {
     @StateObject private var model = MenuModel()
@@ -10,15 +21,29 @@ struct ConfluxMenu: App {
         MenuBarExtra {
             MenuBarUI(model: model, keys: model.keys)
         } label: {
-            Label("Conflux", systemImage: model.devices.window != nil ? "keyboard.fill" :
-                model.error == nil ? "display.2" : "exclamationmark.triangle")
-                .onAppear { model.start() }
+            Group {
+                if model.devices.window != nil {
+                    Image(systemName: "keyboard.fill")
+                } else if model.error != nil {
+                    Image(systemName: "exclamationmark.triangle")
+                } else if let icon = Brand.menuIcon {
+                    Image(nsImage: icon).renderingMode(.template)
+                } else {
+                    Image(systemName: "display.2")
+                }
+            }.accessibilityLabel("Conflux").onAppear { model.start() }
         }
         .menuBarExtraStyle(.window)
     }
 }
 
 final class MenuModel: ObservableObject {
+    @Published var standard = UserDefaults.standard.bool(forKey: "standardDDC")
+    @Published var input: StandardInput?
+    @Published var tested: StandardProfile?
+    @Published private(set) var profile = UserDefaults.standard.data(forKey: "standardProfile")
+        .flatMap { try? JSONDecoder().decode(StandardProfile.self, from: $0) }
+    var standardReady: Bool { standard && profile != nil && input?.id == profile?.id && error == nil }
     @Published var snapshot: MonitorState?
     @Published var pane: MenuBarUI.Pane?
 
@@ -46,11 +71,12 @@ final class MenuModel: ObservableObject {
         keys.invoke = { [weak self] action in self?.invoke(action) }
         deviceChanges = devices.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         devices.activeMode = { [weak self] in self?.snapshot?.mode }
+        devices.standardReady = { [weak self] in self?.standardReady == true }
+        devices.arrivalOnly = standard && profile?.arrivalOnly == true
         devices.resetQueue = { [weak self] in self?.queuedSource = nil }
         devices.request = { [weak self] source in
             guard let self, !self.sleeping else { return }
-            if self.busy { self.queuedSource = source }
-            else { self.run(.input(source)) }
+            if self.busy { self.queuedSource = source } else { self.run(.input(source)) }
         }
     }
 
@@ -89,6 +115,7 @@ final class MenuModel: ObservableObject {
                 self.pending?.cancel()
                 if self.sleeping {
                     self.snapshot = nil
+                    self.input = nil
                     self.feedback = nil
                     return
                 }
@@ -118,11 +145,19 @@ final class MenuModel: ObservableObject {
 
     func opened() {
         start()
-        if Date().timeIntervalSince(lastRefresh) > 4 { run() }
+        if Date().timeIntervalSince(lastRefresh) > (standard ? 30 : 4) { run() }
     }
 
     func run(_ action: Action? = nil) {
         guard !busy, !sleeping else { return }
+        if standard {
+            if case .input(let source) = action {
+                runStandard(source)
+            } else if action == nil {
+                runStandard()
+            }
+            return
+        }
         busy = true
         error = nil
         clearFeedback?.cancel()
@@ -172,26 +207,107 @@ final class MenuModel: ObservableObject {
             }
         }
     }
+
+    func useStandard(_ enabled: Bool) {
+        guard !busy else { return }
+        devices.select(.off)
+        queuedSource = nil
+        tested = nil
+        profile = nil
+        input = nil
+        snapshot = nil
+        pane = nil
+        devices.arrivalOnly = false
+        standard = enabled
+        UserDefaults.standard.removeObject(forKey: "standardProfile")
+        UserDefaults.standard.set(enabled, forKey: "standardDDC")
+        run()
+    }
+
+    func confirmTest() {
+        guard let tested, tested.id == input?.id, tested.home == input?.current, !busy else { return }
+        profile = tested
+        UserDefaults.standard.set(try? JSONEncoder().encode(tested), forKey: "standardProfile")
+        devices.arrivalOnly = tested.arrivalOnly
+        devices.restart()
+        self.tested = nil
+    }
+
+    func runStandard(_ source: InputSourceManager? = nil, trial: StandardProfile? = nil) {
+        guard standard, !busy, !sleeping else { return }
+        let saved = profile
+        if let source {
+            guard standardReady, source == .usbC || saved?.arrivalOnly == false else { return }
+        }
+        busy = true
+        error = nil
+        operation =
+            trial != nil ? "Testing both inputs…" : source == nil ? "Reading inputs…" : "Switching inputs…"
+        queue.async { [self] in
+            let result = Result { () -> StandardInput in
+                if let trial { return try trial.test() }
+                if let source, let saved { return try saved.select(local: source == .usbC) }
+                let status = try StandardInput.status()
+                if let saved,
+                    status.id != saved.id || !status.ports.contains(saved.home)
+                        || !status.ports.contains(saved.other)
+                {
+                    throw MonitorError("Display changed. Set up the connected monitor again.")
+                }
+                return status
+            }
+            DispatchQueue.main.async { [self] in
+                self.busy = false
+                self.operation = nil
+                self.lastRefresh = Date()
+                guard !self.sleeping else { return }
+                do {
+                    self.input = try result.get()
+                    if let trial {
+                        self.tested = trial
+                    } else if self.tested?.home != self.input?.current {
+                        self.tested = nil
+                    }
+                } catch {
+                    self.input = nil
+                    self.tested = nil
+                    self.error = error.localizedDescription
+                }
+                if let next = self.queuedSource {
+                    self.queuedSource = nil
+                    self.runStandard(next)
+                }
+            }
+        }
+    }
 }
 
 struct MenuBarUI: View {
     @ObservedObject var model: MenuModel
     @ObservedObject var keys: KeyboardShortcutManager
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var opaque
     enum Pane { case shortcuts, devices, help }
     private var pane: Pane? { model.pane }
 
     private var detailColor: Color {
-        Color(white: scheme == .dark ? 0.74 : 0.39)
+        Color(white: scheme == .dark ? 0.84 : 0.29)
     }
     private var mode: DisplayModeManager? { model.snapshot?.mode }
     private var status: String {
+        if model.standard {
+            if let operation = model.operation { return operation }
+            guard let input = model.input else { return "Check DDC/CI" }
+            return model.standardReady
+                ? "Current input  ·  " + StandardInput.label(input.current) : "Set up monitor inputs"
+        }
         guard let snapshot = model.snapshot else {
             return model.busy ? "Connecting…" : "Display unavailable"
         }
         if let operation = model.operation { return operation }
         if model.devices.listening {
-            return model.devices.status == .connected ? "Linux receiver connected" : "Waiting for Linux receiver"
+            return model.devices.status == .connected
+                ? "Linux receiver connected" : "Waiting for Linux receiver"
         }
         if keys.warning != nil { return "Check keyboard shortcuts" }
         if !snapshot.healthy { return "Incomplete DDC response" }
@@ -220,12 +336,15 @@ struct MenuBarUI: View {
                 case .devices:
                     VStack(alignment: .leading, spacing: 10) {
                         paneHeader("Keyboard & mouse")
-                        DevicesPane(devices: model.devices, busy: model.busy, mode: mode)
+                        DevicesPane(
+                            devices: model.devices, busy: model.busy, mode: mode, standard: model.standard)
                     }
                 case .help: help
                 case nil:
                     if let problem = model.error {
                         errorView(problem)
+                    } else if model.standard, let input = model.input {
+                        StandardPane(model: model, input: input)
                     } else if let snapshot = model.snapshot {
                         controls(snapshot)
                     } else {
@@ -240,7 +359,16 @@ struct MenuBarUI: View {
         .padding(.horizontal, 18)
         .frame(width: 356, height: 396)
         .foregroundStyle(.primary)
-        .background(scheme == .dark ? Color(white: 0.135) : Color(white: 0.968))
+        .background {
+            if opaque {
+                Color(nsColor: .windowBackgroundColor)
+            } else {
+                Rectangle().fill(.regularMaterial)
+                    .overlay(Color(nsColor: .windowBackgroundColor).opacity(0.55))
+            }
+        }
+        .buttonStyle(PanelButton(tile: true, padded: true))
+        .modifier(PanelCorners())
         .controlSize(.regular)
         .onAppear { model.opened() }
         .onDisappear { model.pane = nil }
@@ -277,22 +405,32 @@ struct MenuBarUI: View {
             } label: {
                 Text("Refresh status").padding(.horizontal, 16).frame(height: 32)
             }.buttonStyle(PanelButton(selected: true)).disabled(model.busy)
+            Button(model.standard ? "Use LG 34U640B controls" : "Set up a different monitor") {
+                model.useStandard(!model.standard)
+            }.disabled(model.busy)
+            if model.standard && model.profile != nil {
+                Button("Reset input setup") { model.useStandard(true) }.disabled(model.busy)
+            }
         }.padding(.horizontal, 16)
     }
 
     private var header: some View {
         HStack(spacing: 11) {
-            Image(systemName: "display")
-                .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(Color.blue.gradient, in: RoundedRectangle(cornerRadius: 10))
+            if let mark = Brand.mark {
+                Image(nsImage: mark).resizable().scaledToFit().frame(width: 39, height: 39)
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: "display.2").font(.title2).frame(width: 36, height: 38)
+            }
             VStack(alignment: .leading, spacing: 3) {
-                Text("LG UltraWide").font(.system(size: 16, weight: .semibold))
+                Text(model.standard || model.snapshot == nil ? "Conflux" : "LG UltraWide").font(
+                    .system(size: 16, weight: .semibold))
                 HStack(spacing: 6) {
-                    Circle().fill(model.snapshot?.healthy == true ? Color.green : Color.orange)
-                        .frame(width: 7, height: 7)
-                    Text(status).font(.system(size: 12)).foregroundStyle(detailColor)
+                    Circle().fill(
+                        model.snapshot?.healthy == true || model.standardReady ? Color.green : Color.orange
+                    )
+                    .frame(width: 7, height: 7)
+                    Text(status).font(.system(size: 13, weight: .medium)).foregroundStyle(detailColor)
                         .lineLimit(1).minimumScaleFactor(0.9)
                 }
             }
@@ -307,7 +445,7 @@ struct MenuBarUI: View {
                         Image(systemName: "arrow.clockwise").font(.system(size: 14, weight: .medium))
                             .frame(width: 30, height: 30)
                     }
-                    .buttonStyle(PanelButton())
+                    .buttonStyle(PanelButton(tile: true))
                     .accessibilityLabel("Refresh").help("Refresh monitor readings")
                 }
             }.frame(width: 30, height: 30)
@@ -329,12 +467,17 @@ struct MenuBarUI: View {
                     case nil: Text("Refresh to check mode")
                     }
                 }
-                .font(.system(size: 11)).foregroundStyle(detailColor)
+                .font(.system(size: 12)).foregroundStyle(detailColor)
             }
-            HStack(spacing: 10) {
-                input(.usbC, device: "MacBook", icon: "laptopcomputer")
-                input(.hdmi1, device: model.devices.listening ? "Linux + input" : "Linux", icon: "desktopcomputer")
+            GlassGroup {
+                HStack(spacing: 10) {
+                    input(.usbC, device: "MacBook", icon: "laptopcomputer")
+                    input(
+                        .hdmi1, device: model.devices.listening ? "Linux + input" : "Linux",
+                        icon: "desktopcomputer"
+                    )
                     .disabled(model.devices.listening && model.devices.status != .connected)
+                }
             }
             .disabled(mode != .single)
             .opacity(mode == .single ? 1 : 0.48)
@@ -346,7 +489,8 @@ struct MenuBarUI: View {
             model.invoke(.input(source))
         } label: {
             HStack(spacing: 11) {
-                Image(systemName: icon).font(.system(size: 19)).frame(width: 26)
+                Image(systemName: icon).font(.system(size: 19)).foregroundStyle(Color.accentColor).frame(
+                    width: 26)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(device).font(.system(size: 13, weight: .semibold))
                     Text(source.name).font(.system(size: 12)).foregroundStyle(detailColor)
@@ -380,7 +524,10 @@ struct MenuBarUI: View {
                     modeButton(.pbp, icon: "rectangle.split.2x1")
                 }
                 .padding(3)
-                .background(Color.primary.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
+                .background(
+                    Color.primary.opacity(0.065),
+                    in: RoundedRectangle(cornerRadius: PanelButton.radius + 3, style: .continuous)
+                )
                 .disabled(mode == nil)
             }
         }
@@ -431,9 +578,13 @@ struct MenuBarUI: View {
             Text("Hold Control, Option and Command with the key you choose.").font(.system(size: 12))
                 .foregroundStyle(detailColor)
             Divider()
-            ForEach(Shortcut.allCases) { item in
+            ForEach(
+                Shortcut.allCases.filter {
+                    !model.standard || $0 == .mac || ($0 == .linux && model.profile?.arrivalOnly == false)
+                }
+            ) { item in
                 HStack {
-                    Text(item.title)
+                    Text(model.standard ? (item == .mac ? "This Mac" : "Other computer") : item.title)
                     Spacer()
                     Text("⌃⌥⌘").foregroundStyle(detailColor)
                     Picker(
@@ -456,27 +607,39 @@ struct MenuBarUI: View {
         VStack(alignment: .leading, spacing: 8) {
             paneHeader("Monitor help")
             Divider()
-            heading("Linux on HDMI 1")
-            Text(
-                "Use 3440 × 1440 at 100 Hz for HDMI 2.1 or 50 Hz for HDMI 1.4. For PBP, choose 1720 × 1440 at 60 Hz."
-            )
-            heading("Picture in Picture")
-            Text("Choose PIP and the second source on the monitor. Close PIP here to return to Single.")
-            heading("Recover the Mac display")
-            Text("Use the joystick to select Input → USB-C.")
+            if model.standard {
+                heading("Standard DDC/CI")
+                Text(
+                    "Use full screen with DDC/CI enabled. USB-C may report a DisplayPort input. If the picture disappears, use the monitor’s Input menu."
+                )
+                Button("Reset input setup") { model.useStandard(true) }.disabled(model.busy)
+                Button("Use LG 34U640B controls") { model.useStandard(false) }.disabled(model.busy)
+            } else {
+                heading("Linux on HDMI 1")
+                Text(
+                    "Use 3440 × 1440 at 100 Hz for HDMI 2.1 or 50 Hz for HDMI 1.4. For PBP, choose 1720 × 1440 at 60 Hz."
+                )
+                heading("Picture in Picture")
+                Text("Choose PIP and the second source on the monitor. Close PIP here to return to Single.")
+                heading("Recover the Mac display")
+                Text("Use the joystick to select Input → USB-C.")
+                Button("Set up a different monitor") { model.useStandard(true) }.disabled(model.busy)
+            }
         }
         .font(.system(size: 12))
         .fixedSize(horizontal: false, vertical: true)
     }
 
     private var footer: some View {
-        HStack(spacing: 4) {
-            footerButton("Shortcuts", icon: "keyboard", target: .shortcuts)
-            footerButton("Devices", icon: "computermouse", target: .devices)
-            footerButton("Help", icon: "questionmark.circle", target: .help)
-            Spacer()
-            Button("Quit") { NSApp.terminate(nil) }
-                .buttonStyle(PanelButton(padded: true)).keyboardShortcut("q")
+        GlassGroup {
+            HStack(spacing: 4) {
+                footerButton("Shortcuts", icon: "keyboard", target: .shortcuts)
+                footerButton("Devices", icon: "computermouse", target: .devices)
+                footerButton("Help", icon: "questionmark.circle", target: .help)
+                Spacer()
+                Button("Quit") { NSApp.terminate(nil) }
+                    .buttonStyle(PanelButton(padded: true)).keyboardShortcut("q")
+            }
         }
         .font(.system(size: 12, weight: .medium))
         .foregroundStyle(detailColor)
@@ -495,31 +658,71 @@ struct MenuBarUI: View {
     }
 }
 
-// The system menu button style can compress multiline labels to a single line.
+private struct PanelCorners: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(macOS 14, *) {
+            content.buttonBorderShape(.roundedRectangle(radius: PanelButton.radius))
+        } else {
+            content.buttonBorderShape(.roundedRectangle)
+        }
+    }
+}
+
+struct GlassGroup<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @ViewBuilder var body: some View {
+        #if compiler(>=6.2)
+            if #available(macOS 26, *), !opaque {
+                GlassEffectContainer(spacing: 3) { content() }
+            } else {
+                content()
+            }
+        #else
+            content()
+        #endif
+    }
+}
+
+// Preserve multiline labels and a consistent hit area in a MenuBarExtra.
 struct PanelButton: ButtonStyle {
+    static let radius: CGFloat = 13
     var selected = false
     var tile = false
     var padded = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceTransparency) private var opaque
     @State private var hovered = false
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: tile ? 11 : 7, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         let base = scheme == .dark ? Color(white: 0.205) : .white
-        configuration.label
-            .padding(padded ? 7 : 0)
-            .foregroundStyle(selected ? .white : Color.primary)
-            .background(
-                selected ? Color(red: 0.07, green: 0.40, blue: 0.88) : tile ? base : .clear, in: shape
-            )
-            .overlay(
-                shape.fill(
-                    Color.primary.opacity(!enabled ? 0 : configuration.isPressed ? 0.14 : hovered ? 0.07 : 0))
-            )
-            .overlay(shape.strokeBorder(Color.primary.opacity(tile ? 0.10 : 0), lineWidth: 1))
+        let label = configuration.label
+            .padding(.horizontal, padded ? 8 : 0).padding(.vertical, padded ? 7 : 0)
+            .foregroundStyle(selected ? .white : Color(white: scheme == .dark ? 0.97 : 0.09))
             .contentShape(shape)
-            .onHover { hovered = $0 }
+        Group {
+            if selected {
+                label.background(Color(red: 0.045, green: 0.325, blue: 0.735), in: shape)
+            } else {
+                #if compiler(>=6.2)
+                    if #available(macOS 26, *), !opaque, tile || padded {
+                        label.glassEffect(.regular.interactive(), in: shape)
+                    } else {
+                        label.background(tile ? base : .clear, in: shape)
+                    }
+                #else
+                    label.background(tile ? base : .clear, in: shape)
+                #endif
+            }
+        }
+        .overlay(
+            shape.fill(
+                Color.primary.opacity(!enabled ? 0 : configuration.isPressed ? 0.13 : hovered ? 0.06 : 0))
+        )
+        .overlay(shape.strokeBorder(Color.primary.opacity(tile ? 0.09 : 0), lineWidth: 1))
+        .onHover { hovered = $0 }
     }
 }
 
