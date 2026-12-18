@@ -1,14 +1,46 @@
-# Conflux
+<p align="center">
+  <img src="Assets/Conflux.png" width="116" height="116" alt="Two orange and coral cursors form the letter C">
+</p>
+<h1 align="center">Conflux</h1>
 
-Switch an **LG 34U640B** between USB-C and HDMI 1 from the macOS menu bar. Turn on a 50/50 split, close a Picture in Picture inset, or adjust brightness and contrast.
+Switch your keyboard and mouse to another computer and let the monitor follow. Pair your devices using their own Bluetooth slots. Conflux watches the two selected connections locally and requests the corresponding monitor input.
 
-[Download for Apple Silicon](https://github.com/codelikeabhi/conflux/releases/latest) · [Keyboard and mouse](#keyboard-and-mouse) · [Shortcuts](#keyboard-shortcuts) · [Command line](#command-line) · [Troubleshooting](#troubleshooting)
+[Choose your setup](#choose-your-setup) · [Windows and Linux guide](Docs/Setup.md) · [Mac shortcuts](#keyboard-shortcuts) · [Build from source](#build-from-source)
+
+## Choose your setup
+
+| Platform | Interface in the 1.5 preview | Validation |
+|---|---|---|
+| Apple Silicon Mac | Native menu bar, Liquid Glass on macOS 26+, fallback on older versions | LG 34U640B hardware tested. Standard DDC/CI path tested with fixtures |
+| Linux x64 and ARM64 | Interactive console with BlueZ and ddcutil | Linux container with simulated devices and monitor |
+| Windows x64 and ARM64 | Interactive console with WinRT Bluetooth and Windows monitor APIs | Cross-compiled. Needs a Windows hardware test |
+
+**Two computers** — Run Conflux on one computer that stays awake. Choose both devices, then switch them one at a time, a few seconds apart. Losing both requests the second input. Returning both requests the original input. The other computer can run any OS.
+
+**Three or more computers** — On each computer connected to the monitor, choose arrival mode. Each requests its own input only when the keyboard and mouse arrive together. Each needs its own paired slots and a working monitor connection while its input is hidden. Avoid running a two-computer watcher alongside arrival mode.
+
+The standard path requires working DDC/CI, an advertised list of inputs under VCP 60 and reliable readback. A guided round trip tests the connected monitor before enabling automatic control. Keep the monitor controls within reach during setup. Docks, split-screen modes, stale firmware reports and inactive input links may prevent switching. See [ddcutil’s capability notes](https://www.ddcutil.com/command_capabilities/) and [Microsoft’s monitor API](https://learn.microsoft.com/en-us/windows/win32/monitor/using-the-low-level-monitor-configuration-functions).
+
+The LG 34U640B has a separate tested Mac profile because its input reports stay unchanged. Keep that profile on the Mac when using this LG with a Linux or Windows laptop.
+
+## Mac setup
+
+The screenshots show the Reduce Transparency layout. The system provides the glass effects in the running app.
 
 | Light | Dark |
 |:---:|:---:|
 | ![Conflux in light mode with MacBook on USB-C and Linux on HDMI 1](Docs/Previews/light.png) | ![Conflux in dark mode with Single selected and both picture sliders visible](Docs/Previews/dark.png) |
 
-## Install and pair
+### Standard DDC/CI monitors
+
+1. Run the 1.5 preview with one external monitor connected. Enable DDC/CI on the monitor and show this Mac full screen.
+2. Click **Set up a different monitor** in the connection panel or under **Help**. Select a second connected input. For three or more computers choose **Only switch on arrival**.
+3. Click **Test both inputs**. Conflux requests the second source, checks the reading, then requests the original input. If the monitor stops responding, select the Mac input with its physical controls.
+4. Reopen Conflux and choose **Save verified inputs** only if both pictures appeared. Open **Devices → Bluetooth** and check the keyboard and mouse selectors. Use **Help** to reset the setup or return to the LG profile.
+
+![Standard monitor setup with a second input picker and arrival mode](Docs/Previews/standard.png)
+
+### LG 34U640B
 
 1. Connect the LG directly to an Apple Silicon Mac over **USB-C**. Connect the second computer to **HDMI 1**.
 2. Download the macOS arm64 ZIP from [Releases](https://github.com/codelikeabhi/conflux/releases/latest), unzip it, and move **Conflux.app** to Applications. The separate `conflux` executable is optional.
@@ -16,9 +48,9 @@ Switch an **LG 34U640B** between USB-C and HDMI 1 from the macOS menu bar. Turn 
 
 Conflux targets macOS 13 or later. The release is ad hoc signed and has not been notarized by Apple. If macOS blocks the download, you can [build from source](#build-from-source).
 
-The first status check pairs the app and CLI with one LG 34U640B. Connect only one matching display during setup. The monitor fingerprint stays in `~/Library/Application Support/Conflux/monitor.sha256`. Other models and ambiguous matches are blocked.
+In the LG profile the first status check pairs the app and CLI with one LG 34U640B. Connect only one matching display during setup. The monitor fingerprint stays in `~/Library/Application Support/Conflux/monitor.sha256`. Other models and ambiguous matches are blocked.
 
-## User guide
+## LG controls on Mac
 
 ### Switch computers
 
@@ -45,7 +77,7 @@ Drag **Brightness** or **Contrast** and release to apply the level. Conflux read
 
 ## Keyboard and mouse
 
-Open **Devices** in Conflux 1.4. If your release lacks this panel, [build from source](#build-from-source). Both features are experimental and start off on first launch. Choose **Off** for display-only shortcuts.
+Open **Devices**. The 1.5 preview lets you select a connected Bluetooth keyboard and mouse from any vendor. When there is only one of each, Conflux selects them automatically. Ambiguous devices without a distinct identifier cannot be used. If your release lacks this panel, [build from source](#build-from-source). Both features are experimental and start off on first launch. Choose **Off** for display-only shortcuts.
 
 | Bluetooth | Network |
 |:---:|:---:|
@@ -53,14 +85,14 @@ Open **Devices** in Conflux 1.4. If your release lacks this panel, [build from s
 
 ### Follow the Bluetooth switches
 
-1. Keep the existing Mac pairing on each device. Pair Linux on a **spare** Bluetooth slot on the [Kreo Swarm](https://kontrol.kreo-tech.com/downloads/swarm) and [Amkette XS Flow](https://www.amkette.com/products/xs-series-flow-wireless-mouse). Check that each device works on both computers. Never hold a pairing key on the Mac slot.
+1. Keep the existing Mac pairing on each device. Pair Linux on a **spare** Bluetooth slot on each device. The tested pair was the [Kreo Swarm](https://kontrol.kreo-tech.com/downloads/swarm) and [Amkette XS Flow](https://www.amkette.com/products/xs-series-flow-wireless-mouse). Check that each device works on both computers. Never hold a pairing key on the Mac slot.
 2. Return both devices to the Mac, select **Single**, then choose **Devices → Bluetooth**. Check that both rows say **On Mac** and the header shows **Bluetooth follow ready**. Seeing both devices while **Off** is selected leaves automatic switching disabled.
 3. Select the Linux slot on one device, wait about three seconds, then switch the other. Conflux waits two seconds after both leave before requesting HDMI 1.
 4. Switch both devices back to the Mac for USB-C. In PBP or PIP, use the same hardware switches to change computers while keeping the layout.
 
-Conflux reads Mac connection metadata for these two models. It cannot select their Bluetooth slots or see which computer they joined. **Away** can also mean asleep or out of range. The two departures must be 0.35–20 seconds apart, so a single dropout or simultaneous radio reset is ignored. Bluetooth mode is remembered. After sleep or a missed switch, return both devices to the Mac and use **⌃⌥⌘1** if needed.
+Conflux reads Mac connection metadata for the selected devices. It cannot select their Bluetooth slots or see which computer they joined. **Away** can also mean asleep or out of range. The two departures must be 0.35–20 seconds apart, so a single dropout or simultaneous radio reset is ignored. Bluetooth mode is remembered. After sleep or a missed switch, return both devices to the Mac and use **⌃⌥⌘1** if needed.
 
-### Keep both devices paired to the Mac
+### Keep both devices paired to the Mac (LG profile only)
 
 Conflux is the only Mac app. The Linux laptop needs a receiver. This build targets the [Deskflow 1.27 client](https://github.com/deskflow/deskflow/releases/tag/v1.27.0) using [Synergy protocol 1.6](https://github.com/deskflow/deskflow/blob/v1.27.0/src/lib/client/Client.cpp). The handshake and input packets have been tested on loopback. A live Linux desktop test is still needed.
 
@@ -74,6 +106,8 @@ Conflux is the only Mac app. The Linux laptop needs a receiver. This build targe
 Only events delivered to Conflux's focused Linux window are forwarded, including input from the Mac's built-in keyboard and trackpad. System-reserved shortcuts, media keys and some layouts may differ. Losing focus or the receiver ends forwarding. Sleep stops listening. A reconnect requires a new send action. The listener uses TLS 1.3, checks one pinned client certificate and disables clipboard exchange. The Mac identity stays in `~/Library/Application Support/Conflux/Sharing/`. Keep that folder private.
 
 ## Keyboard shortcuts
+
+In the standard profile, the two input shortcuts target this Mac and the verified second source. Only the local shortcut is available in arrival mode. The LG profile uses the following defaults.
 
 | Shortcut | Action |
 |---|---|
@@ -126,7 +160,14 @@ See [LG’s timing tables](https://gscs-b2c.lge.com/open/downloadFile?fileId=gqn
 
 ## Build from source
 
-Use a recent Xcode or Command Line Tools installation. Quit any running copy before rebuilding.
+For Linux and Windows use Go 1.23 or later and zip. The script cross-compiles both architectures and packages a setup guide with each binary.
+
+```sh
+(cd Switch && go test ./...)
+./build-switch.sh
+```
+
+For the Mac use a recent Xcode or Command Line Tools installation with the macOS 26 SDK for Liquid Glass. Quit any running copy before rebuilding.
 
 ```sh
 git clone https://github.com/codelikeabhi/conflux.git
