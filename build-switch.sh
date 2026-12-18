@@ -1,17 +1,49 @@
 #!/bin/bash
 set -euo pipefail
-cd "$(dirname "$0")/Switch"
-export CGO_ENABLED=0
+cd "$(dirname "$0")"
+export CGO_ENABLED=0 VERSION=1.5.0
+case "${1:-}" in
+    --packages) command -v nfpm >/dev/null || { echo "Install nFPM to build Linux packages." >&2; exit 1; } ;;
+    "") ;;
+    *) echo "Usage: $0 [--packages]" >&2; exit 1 ;;
+esac
+# Keep the build account out of portable archives on macOS and Linux.
+if tar --version | grep -q bsdtar; then
+    owner=(--uid 0 --gid 0 --uname root --gname root)
+else
+    owner=(--owner=0 --group=0 --numeric-owner)
+fi
 for os in windows linux; do
     for arch in amd64 arm64; do
         label="$arch"
         if [[ "$arch" == amd64 ]]; then label=x64; fi
         file=conflux-switch
         if [[ "$os" == windows ]]; then file=conflux-switch.exe; fi
-        dest="../dist/portable/$os-$label"
+        dest="dist/portable/$os-$label"
+        archive="Conflux-$VERSION-$os-$label"
         mkdir -p "$dest"
-        GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags '-s -w' -o "$dest/$file" .
-        cp ../Docs/Setup.md "$dest/Setup.md"
-        (cd "$dest"; zip -qX "../../Conflux-1.5.0-$os-$label.zip" "$file" Setup.md)
+        (cd Switch; GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags '-s -w' -o "../$dest/$file" .)
+        cp Docs/Setup.md "$dest/Setup.md"
+        (cd "$dest"; zip -qX - "$file" Setup.md > "../../$archive.zip")
+        if [[ "$os" == linux ]]; then
+            COPYFILE_DISABLE=1 tar "${owner[@]}" -czf "dist/$archive.tar.gz" -C "$dest" "$file" Setup.md
+            if [[ "${1:-}" == --packages ]]; then
+                # nFPM expands version and arch variables, but treats src as a literal path.
+                sed "s|@BINARY@|$dest/$file|" Packaging/nfpm.yaml > "dist/portable/nfpm-$arch.yaml"
+                for format in deb rpm archlinux; do
+                    GOARCH="$arch" nfpm package \
+                        --config "dist/portable/nfpm-$arch.yaml" --packager "$format" --target dist/
+                done
+            fi
+        fi
     done
 done
+
+if [[ "${1:-}" == --packages ]]; then
+    cd dist
+    hash=(sha256sum)
+    if ! command -v sha256sum >/dev/null; then hash=(shasum -a 256); fi
+    "${hash[@]}" Conflux-"$VERSION"-linux-*.{zip,tar.gz} \
+        conflux-switch_"$VERSION"-1_*.deb conflux-switch-"$VERSION"-1.*.rpm \
+        conflux-switch-"$VERSION"-1-*.pkg.tar.zst > "Conflux-$VERSION-linux-SHA256SUMS"
+fi

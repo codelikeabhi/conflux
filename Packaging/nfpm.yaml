@@ -1,0 +1,38 @@
+name: conflux-switch
+arch: "${GOARCH}"
+platform: linux
+version: "${VERSION}"
+release: "1"
+section: utils
+priority: optional
+maintainer: Conflux contributors <codelikeabhi@users.noreply.github.com>
+homepage: https://github.com/codelikeabhi/conflux
+license: NOASSERTION
+description: |
+  Switch monitor inputs with a Bluetooth keyboard and mouse
+  Conflux Switch follows two selected devices and selects a verified
+  DDC/CI monitor input. Includes a terminal menu and command-line controls.
+depends:
+  - bluez
+  - ddcutil
+rpm:
+  buildhost: conflux
+archlinux:
+  packager: Conflux contributors
+overrides:
+  archlinux:
+    depends:
+      - bluez
+      - bluez-utils
+      - ddcutil
+contents:
+  - src: "@BINARY@"
+    dst: /usr/bin/conflux-switch
+    file_info:
+      mode: 0755
+  - src: Docs/Setup.md
+    dst: /usr/share/doc/conflux-switch/Setup.md
+  - src: Packaging/conflux-switch.desktop
+    dst: /usr/share/applications/conflux-switch.desktop
+  - src: Assets/Conflux.png
+    dst: /usr/share/pixmaps/conflux-switch.png
