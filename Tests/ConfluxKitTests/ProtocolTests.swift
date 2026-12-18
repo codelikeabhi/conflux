@@ -71,6 +71,18 @@ final class ProtocolTests: XCTestCase {
         XCTAssertThrowsError(try Frame.fragment([], offset: 0))
     }
 
+    func testEchoedLengthCannotTruncateCapabilities() throws {
+        var bytes: [UInt8] = [0x6e, 0x51, 0xe3, 1, 0]
+        bytes += Array(repeating: 0x41, count: 19)
+        // The next data byte accidentally matches the checksum of a 19-byte fragment.
+        bytes.append(bytes.reduce(0x50 ^ 0x51 ^ 0x96, ^))
+        bytes += Array(repeating: 0x42, count: 12)
+        bytes.append(bytes.reduce(0x50 ^ 0x51 ^ 0xa3, ^))
+        XCTAssertEqual(try Frame.fragment(bytes, offset: 256).count, 32)
+        bytes[37] ^= 1
+        XCTAssertThrowsError(try Frame.fragment(bytes, offset: 256))
+    }
+
     func testRestrictions() {
         XCTAssertThrowsError(try VerifiedCommand.mode(.pip).frame())
         XCTAssertThrowsError(try VerifiedCommand.brightness(-1).frame())

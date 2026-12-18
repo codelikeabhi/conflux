@@ -15,8 +15,7 @@ enum Frame {
         return bytes + [bytes.reduce(0x6e ^ source, ^)]
     }
 
-    // IOAV can echo the subaddress in the length slot. Reconstruct only
-    // a protocol-defined length with a valid checksum and matching header.
+    // IOAV can echo the subaddress in the length slot.
     private static func valid(_ b: [UInt8], length: Int, source: UInt8) -> Bool {
         let tag = 0x80 | UInt8(length)
         return b.count >= length + 3 && b[0] == 0x6e && (b[1] == tag || b[1] == source)
@@ -32,11 +31,15 @@ enum Frame {
     }
 
     static func fragment(_ b: [UInt8], offset: Int) throws -> [UInt8] {
-        let sizes = (3...35).filter { valid(b, length: $0, source: 0x51) }
-        guard sizes.count == 1, b[2] == 0xe3, Int(b[3]) * 256 + Int(b[4]) == offset else {
+        guard b.count >= 6 else { throw MonitorError("Truncated capabilities reply") }
+        // This model sends 32 data bytes per full fragment. Never infer a short
+        // length by searching for a coincidental XOR match in the payload.
+        let length = b[1] == 0x51 ? 35 : Int(b[1] & 0x7f)
+        guard (3...35).contains(length), valid(b, length: length, source: 0x51),
+            b[2] == 0xe3, Int(b[3]) * 256 + Int(b[4]) == offset else {
             throw MonitorError("Invalid capabilities at offset \(offset)")
         }
-        return Array(b[5..<(sizes[0] + 2)])
+        return Array(b[5..<(length + 2)])
     }
 }
 
