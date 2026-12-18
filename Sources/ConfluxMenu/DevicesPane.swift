@@ -7,7 +7,6 @@ struct DevicesPane: View {
     let mode: DisplayModeManager?
     var standard = false
     @Environment(\.colorScheme) private var scheme
-    @FocusState private var editingPin: Bool
     private var detail: Color { Color(white: scheme == .dark ? 0.84 : 0.29) }
 
     var body: some View {
@@ -217,7 +216,7 @@ struct DevicesPane: View {
                         }
                     }
                 }
-                fingerprintField
+                FingerprintField(pin: $devices.pin) { devices.message = nil }
                 HStack {
                     Button("Start Listening") { devices.startListening() }
                         .buttonStyle(PanelButton(selected: true, padded: true))
@@ -253,19 +252,27 @@ struct DevicesPane: View {
         }
         return "\(digits.count) of 64 digits"
     }
+}
 
-    private var fingerprintField: some View {
+struct FingerprintField: View {
+    @Binding var pin: String
+    var onEdit: () -> Void = {}
+    @Environment(\.colorScheme) private var scheme
+    @FocusState private var editingPin: Bool
+    private var detail: Color { Color(white: scheme == .dark ? 0.84 : 0.29) }
+
+    var body: some View {
         let field = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let binding = Binding<String>(
             get: {
-                if let pin = SharingIdentity.normalize(devices.pin) {
+                if let pin = SharingIdentity.normalize(pin) {
                     return String(pin.prefix(32)) + "\n" + String(pin.suffix(32))
                 }
-                return devices.pin
+                return pin
             },
             set: { text in
-                devices.message = nil
-                devices.pin = SharingIdentity.normalize(text) ?? text
+                onEdit()
+                pin = SharingIdentity.normalize(text) ?? text
             })
         return TextEditor(text: binding)
             .focused($editingPin)

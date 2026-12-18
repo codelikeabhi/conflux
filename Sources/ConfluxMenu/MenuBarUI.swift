@@ -36,6 +36,8 @@ struct ConfluxMenu: App {
             Group {
                 if model.devices.window != nil {
                     Image(systemName: "keyboard.fill")
+                } else if model.clipboard.state == .syncing {
+                    Image(systemName: "doc.on.clipboard.fill")
                 } else if model.error != nil {
                     Image(systemName: "exclamationmark.triangle")
                 } else if let icon = Brand.menuIcon {
@@ -73,6 +75,8 @@ final class MenuModel: ObservableObject {
     @Published var error: String?
     let keys = KeyboardShortcutManager()
     let windows = WindowRestoration()
+    let clipboard = ClipboardSync()
+    private var clipboardChanges: AnyCancellable?
     let devices = DeviceManager()
     private var deviceChanges: AnyCancellable?
     var queuedSource: InputSourceManager?
@@ -85,6 +89,7 @@ final class MenuModel: ObservableObject {
 
     init() {
         Self.active = self
+        clipboardChanges = clipboard.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         keys.invoke = { [weak self] action in self?.invoke(action) }
         deviceChanges = devices.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
         devices.activeMode = { [weak self] in self?.snapshot?.mode }
@@ -132,6 +137,7 @@ final class MenuModel: ObservableObject {
                     self.sleeping = sleep
                     if sleep {
                         self.completeShortcut("The Mac went to sleep.")
+                        self.clipboard.stop()
                         self.windows.cancel()
                         self.queuedSource = nil
                         self.devices.sleep()
@@ -279,7 +285,7 @@ struct MenuBarUI: View {
     @ObservedObject var keys: KeyboardShortcutManager
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
-    enum Pane { case shortcuts, devices, help, compatibility, windows }
+    enum Pane { case shortcuts, devices, help, compatibility, windows, clipboard }
     private var pane: Pane? { model.pane }
     @State private var resetTarget: Bool?
     @State private var helpTopic: HelpTopic? = .recovery
@@ -387,6 +393,11 @@ struct MenuBarUI: View {
     @ViewBuilder private var content: some View {
         switch pane {
         case .shortcuts: shortcutList
+        case .clipboard:
+            VStack(alignment: .leading, spacing: 9) {
+                paneHeader("Clipboard Sync")
+                ClipboardPane(sync: model.clipboard, host: model.devices.host)
+            }
         case .devices:
             VStack(alignment: .leading, spacing: 10) {
                 paneHeader("Keyboard & Mouse")
@@ -480,6 +491,15 @@ struct MenuBarUI: View {
                 }
             }
             Spacer(minLength: 0)
+            Button {
+                model.toggle(.clipboard)
+            } label: {
+                Image(systemName: model.clipboard.state == .off ? "doc.on.clipboard" : "doc.on.clipboard.fill")
+                    .font(.system(size: 15, weight: .medium)).frame(width: 30, height: 30)
+            }
+            .buttonStyle(PanelButton(selected: model.clipboard.state != .off, tile: true))
+            .accessibilityLabel("Clipboard Sync").help("Clipboard Sync")
+            .disabled(resetTarget != nil)
             ZStack {
                 if model.busy {
                     ProgressView().controlSize(.small)

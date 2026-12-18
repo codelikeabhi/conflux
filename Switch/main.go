@@ -388,6 +388,15 @@ func action(hw hardware, cmd string) error {
 }
 func menu(hw hardware) {
 	args := os.Args[1:]
+	if len(args) == 1 && args[0] == "clipboard" {
+		if client, ok := hw.(interface{ syncClipboard() error }); ok {
+			if err := client.syncClipboard(); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			return
+		}
+	}
 	if len(args) > 0 && args[0] == "receive-pointer" {
 		if receiver, ok := hw.(interface{ receivePointer([]string) error }); ok {
 			if err := receiver.receivePointer(os.Args[2:]); err != nil {
@@ -400,6 +409,7 @@ func menu(hw hardware) {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "help") {
 		fmt.Println(usage)
 		if _, ok := hw.(interface{ receivePointer([]string) error }); ok {
+			fmt.Println("conflux-switch clipboard         Sync new plain text with a paired Mac")
 			fmt.Println("conflux-switch receive-pointer   Link a Mac mouse for a Linux desktop session")
 		}
 		return

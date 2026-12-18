@@ -78,12 +78,16 @@ func receiveLinked(ctx context.Context, host, pin string, identity tls.Certifica
 }
 
 func readFrame(r io.Reader) ([]byte, error) {
+	return boundedFrame(r, 1024, errPointerFrame)
+}
+
+func boundedFrame(r io.Reader, maxSize uint32, invalid error) ([]byte, error) {
 	var n uint32
 	if err := binary.Read(r, binary.BigEndian, &n); err != nil {
 		return nil, err
 	}
-	if n < 4 || n > 1024 {
-		return nil, errPointerFrame
+	if n < 4 || n > maxSize {
+		return nil, invalid
 	}
 	body := make([]byte, n)
 	_, err := io.ReadFull(r, body)
