@@ -2,7 +2,7 @@
 
 Switch an **LG 34U640B** between USB-C and HDMI 1 from the macOS menu bar. Turn on a 50/50 split, close a Picture in Picture inset, or adjust brightness and contrast.
 
-[Download for Apple Silicon](https://github.com/codelikeabhi/conflux/releases/latest) · [Keyboard shortcuts](#keyboard-shortcuts) · [Command line](#command-line) · [Troubleshooting](#troubleshooting)
+[Download for Apple Silicon](https://github.com/codelikeabhi/conflux/releases/latest) · [Keyboard and mouse](#keyboard-and-mouse) · [Shortcuts](#keyboard-shortcuts) · [Command line](#command-line) · [Troubleshooting](#troubleshooting)
 
 | Light | Dark |
 |:---:|:---:|
@@ -24,7 +24,7 @@ The first status check pairs the app and CLI with one LG 34U640B. Connect only o
 
 Select **Single**, then choose **MacBook** for USB-C or **Linux** for HDMI 1. The names describe the tested setup. The buttons select physical ports regardless of the computer attached.
 
-Keep the Mac awake and use a keyboard connected to it. The quickest way back from HDMI 1 is **⌃⌥⌘1**. Allow about 7–9 seconds for each switch and its checks. Conflux ignores new commands while busy.
+Keep the Mac awake and use a keyboard connected to it. The quickest way back from HDMI 1 is **⌃⌥⌘1**. Allow about 7–9 seconds for each switch and its checks. A return request can wait for an in-progress switch to finish.
 
 **Active input unknown** is expected. The tested LG returned identical input readings with either picture visible. Conflux checks that the monitor still responds and leaves the visible source unconfirmed.
 
@@ -43,12 +43,42 @@ PIP activation, inset size and position, source assignment, unequal splits, HDMI
 
 Drag **Brightness** or **Contrast** and release to apply the level. Conflux reads back the result. Use the refresh button in the upper right to check the monitor after a manual change.
 
+## Keyboard and mouse
+
+Open **Devices** in Conflux 1.4. If your release lacks this panel, [build from source](#build-from-source). Both features are experimental and start off on first launch. Choose **Off** for display-only shortcuts.
+
+| Bluetooth | Network |
+|:---:|:---:|
+| ![Bluetooth with the Kreo Swarm and Amkette XS Flow detected on the Mac](Docs/Previews/bluetooth.png) | ![Network pairing with the Linux certificate fingerprint field](Docs/Previews/network.png) |
+
+### Follow the Bluetooth switches
+
+1. Keep the existing Mac pairing on each device. Pair Linux on a **spare** Bluetooth slot on the [Kreo Swarm](https://kontrol.kreo-tech.com/downloads/swarm) and [Amkette XS Flow](https://www.amkette.com/products/xs-series-flow-wireless-mouse). Check that each device works on both computers. Never hold a pairing key on the Mac slot.
+2. Return both devices to the Mac, select **Single**, then choose **Devices → Bluetooth**. Check that both rows say **On Mac**.
+3. Select the Linux slot on one device, wait about three seconds, then switch the other. Conflux waits two seconds after both leave before requesting HDMI 1.
+4. Switch both devices back to the Mac for USB-C. In PBP or PIP, use the same hardware switches to change computers while keeping the layout.
+
+Conflux reads Mac connection metadata for these two models. It cannot select their Bluetooth slots or see which computer they joined. **Away** can also mean asleep or out of range. The two departures must be 0.35–20 seconds apart, so a single dropout or simultaneous radio reset is ignored. Bluetooth mode is remembered. After sleep or a missed switch, return both devices to the Mac and use **⌃⌥⌘1** if needed.
+
+### Keep both devices paired to the Mac
+
+Conflux is the only Mac app. The Linux laptop needs a receiver. This build targets the [Deskflow 1.27 client](https://github.com/deskflow/deskflow/releases/tag/v1.27.0) using [Synergy protocol 1.6](https://github.com/deskflow/deskflow/blob/v1.27.0/src/lib/client/Client.cpp). The handshake and input packets have been tested on loopback. A live Linux desktop test is still needed.
+
+1. Put both machines on the same trusted local network. On Linux, open Deskflow as a **client**. Enable TLS and peer fingerprint verification. On Wayland, allow the input control request from the desktop portal. See [Deskflow's Linux notes](https://github.com/deskflow/deskflow#readme) if the portal is missing.
+2. Obtain the **Linux client's own** certificate fingerprint from Deskflow. If needed, use the certificate path shown in its security settings with `openssl x509 -in /path/to/certificate.pem -noout -fingerprint -sha256`. Transfer only the 64 hex digits, optionally separated by colons. Keep the PEM file private.
+3. On the Mac choose **Devices → Network**, paste the Linux fingerprint and click **Start listening**. Allow Local Network and incoming connections for Conflux if prompted. No SSH account, root access, Accessibility permission or Input Monitoring is required.
+4. On Linux connect to the Mac address shown in Conflux on TCP port **24800**. If the local name fails, use the Mac's LAN IP. Compare **all** digits of the Mac fingerprint shown by Conflux with the prompt on Linux before accepting. Stop on a mismatch.
+5. Try **Send to Linux** in PBP first so both screens are visible. In Single mode, **Linux + input** or **⌃⌥⌘2** requests HDMI 1 and starts forwarding after the display checks. Wait for the checks before typing. The LG cannot confirm the visible input.
+6. Press **Control + Escape** or the Mac shortcut to end forwarding. In Single mode Conflux requests USB-C. **Devices → Network → Stop** closes the listener. Choose **Forget** to remove the saved Linux fingerprint.
+
+Only events delivered to Conflux's focused Linux window are forwarded, including input from the Mac's built-in keyboard and trackpad. System-reserved shortcuts, media keys and some layouts may differ. Losing focus or the receiver ends forwarding. Sleep stops listening. A reconnect requires a new send action. The listener uses TLS 1.3, checks one pinned client certificate and disables clipboard exchange. The Mac identity stays in `~/Library/Application Support/Conflux/Sharing/`. Keep that folder private.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |
 |---|---|
 | ⌃⌥⌘1 | Switch to USB-C |
-| ⌃⌥⌘2 | Switch to HDMI 1 |
+| ⌃⌥⌘2 | Switch to HDMI 1, or send input when the network receiver is connected |
 | ⌃⌥⌘P | Toggle Single and 50/50 PBP |
 | ⌃⌥⌘I | Close PIP |
 
@@ -106,4 +136,4 @@ swift test
 open dist/Conflux.app
 ```
 
-The build produces `dist/Conflux.app` and `dist/conflux`. No root access, Accessibility permission or additional drivers are required. The app communicates locally with the LG over DDC/CI. Testing used an M5 Pro on macOS 27.3 with a direct USB-C connection.
+The build produces `dist/Conflux.app` and `dist/conflux`. The app communicates locally with the LG over DDC/CI. Only the optional Network mode opens a listener. Testing used an M5 Pro on macOS 27.3 with a direct USB-C connection.
