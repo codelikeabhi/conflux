@@ -1,0 +1,21 @@
+# SwiftPM and local builds
+.build/
+.swiftpm/
+dist/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Editor and macOS files
+.vscode/
+.idea/
+.DS_Store
+.env
+.env.*
+
+# Local hardware notes and test captures
+/Docs/*
+!/Docs/Previews/
+/Docs/Previews/*
+!/Docs/Previews/dark.png
+!/Docs/Previews/light.png
