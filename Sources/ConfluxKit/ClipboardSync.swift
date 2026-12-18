@@ -65,17 +65,103 @@ public final class ClipboardSync: ObservableObject {
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
     private let pasteboard: () -> NSPasteboard
 
-    public init() { pasteboard = { .general } }
-    init(board: NSPasteboard) { pasteboard = { board } }
+    private let preferences: UserDefaults?
+    private var retry: DispatchWorkItem?
+    private var suspended = false
+    private var persistent = false
+    private static let pinKey = "clipboard.linuxFingerprint"
+    private static let pauseKey = "clipboard.paused"
+    @Published public private(set) var paired = false
+    @Published public private(set) var paused = false
+
+    public var summary: String {
+        if paused { return "Paused" }
+        switch state {
+        case .syncing: return "Syncing with Linux"
+        case .waiting: return "Waiting for Linux"
+        case .off: return paired ? "Disconnected" : "Off"
+        }
+    }
+
+    public convenience init() { self.init(preferences: .standard, pasteboard: { .general }) }
+    convenience init(board: NSPasteboard) { self.init(preferences: nil, pasteboard: { board }) }
+
+    public init(preferences: UserDefaults?, pasteboard: @escaping () -> NSPasteboard) {
+        self.preferences = preferences
+        self.pasteboard = pasteboard
+        paired = preferences?.string(forKey: Self.pinKey).flatMap(SharingIdentity.normalize) != nil
+        paused = preferences?.bool(forKey: Self.pauseKey) == true && paired
+    }
+
+    // Called only after the independent pairing channel confirms both displays.
+    func remember(_ pin: String) {
+        guard let preferences, let normalized = SharingIdentity.normalize(pin), !paired else { return }
+        preferences.set(normalized, forKey: Self.pinKey)
+        paired = true
+        resume()
+    }
+
+    public func pause() {
+        guard paired else { return }
+        preferences?.set(true, forKey: Self.pauseKey)
+        paused = true
+        stop()
+    }
+
+    public func forget() {
+        stop()
+        preferences?.removeObject(forKey: Self.pinKey)
+        preferences?.removeObject(forKey: Self.pauseKey)
+        paired = false
+        paused = false
+    }
+
+    public func resume() {
+        guard paired else { return }
+        preferences?.set(false, forKey: Self.pauseKey)
+        paused = false
+        reconnect()
+    }
+
+    public func suspend() {
+        suspended = true
+        stop()
+    }
+
+    public func wake() {
+        suspended = false
+        reconnect()
+    }
+
+    private func reconnect() {
+        guard paired, !paused, !suspended, state == .off,
+              let pin = preferences?.string(forKey: Self.pinKey) else { return }
+        retry?.cancel()
+        persistent = true
+        open(pin: pin)
+    }
+
+    private func failed(_ reason: String) {
+        let restart = persistent
+        stop(reason)
+        guard restart else { return }
+        let item = DispatchWorkItem { [weak self] in self?.reconnect() }
+        retry = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: item)
+    }
 
     public func start(pin: String) {
-        guard state == .off else { return }
+        guard !paired, !suspended, state == .off else { return }
+        open(pin: pin)
+    }
+
+    private func open(pin: String) {
         do {
             let identity = try SharingIdentity.load()
             let parameters = try SharingServer().parameters(identity, pin: pin)
             fingerprint = identity.fingerprint
             try listen(NWListener(using: parameters, on: 24801))
-        } catch { stop("Check the fingerprint and local network.") }
+        } catch { failed("Check the fingerprint and local network.") }
     }
 
     func listen(_ server: NWListener) throws {
@@ -83,10 +169,10 @@ public final class ClipboardSync: ObservableObject {
         listener = server
         message = ""
         state = .waiting
-        deadline = now + 180
+        deadline = persistent ? .infinity : now + 180
         server.stateUpdateHandler = { [weak self, weak server] state in
             guard let self, let server, self.listener === server else { return }
-            if case .failed = state { self.stop("Check Local Network and TCP 24801.") }
+            if case .failed = state { self.failed("Check Local Network and TCP 24801.") }
         }
         server.newConnectionHandler = { [weak self, weak server] connection in
             guard let self, let server, self.listener === server, self.peer == nil else {
@@ -101,7 +187,7 @@ public final class ClipboardSync: ObservableObject {
                 case .ready:
                     self.send("CLP1")
                     self.read(connection, size: 4, header: true)
-                case .failed, .cancelled: self.stop("Disconnected. Check both fingerprints.")
+                case .failed, .cancelled: self.disconnect("Disconnected. Check both fingerprints.")
                 default: break
                 }
             }
@@ -116,25 +202,40 @@ public final class ClipboardSync: ObservableObject {
     }
 
     public func stop(_ reason: String = "") {
+        retry?.cancel()
+        retry = nil
+        persistent = false
         listener?.cancel()
         listener = nil
-        peer?.cancel()
-        peer = nil
         timer?.cancel()
         timer = nil
-        board = nil
+        fingerprint = ""
+        resetPeer()
+        state = .off
+        message = reason
+    }
+
+    private func resetPeer() {
+        let old = peer
+        peer = nil
+        old?.cancel()
         greeted = false
         pending = 0
         revision = 0
-        fingerprint = ""
-        state = .off
-        message = reason
+        board = nil
+    }
+
+    private func disconnect(_ reason: String) {
+        guard persistent else { stop(reason); return }
+        resetPeer()
+        state = .waiting
+        message = ""
     }
 
     private func poll() {
         guard now < deadline else { stop("Session expired. Pair again to resume."); return }
         guard peer != nil else { return }
-        guard now - lastReply < 12 else { stop("Clipboard connection timed out."); return }
+        guard now - lastReply < 12 else { disconnect("Clipboard connection timed out."); return }
         guard state == .syncing else { return }
         if now - lastPing >= 3 {
             lastPing = now
@@ -153,13 +254,13 @@ public final class ClipboardSync: ObservableObject {
 
     private func send(_ command: String, _ payload: [UInt8] = []) {
         guard let peer else { return }
-        guard pending < 8 else { stop("Clipboard connection is too slow."); return }
+        guard pending < 8 else { disconnect("Clipboard connection is too slow."); return }
         pending += 1
         peer.send(content: Wire.packet(command, payload), completion: .contentProcessed {
             [weak self, weak peer] error in
             guard let self, let peer, self.peer === peer else { return }
             self.pending -= 1
-            if error != nil { self.stop("Clipboard disconnected.") }
+            if error != nil { self.disconnect("Clipboard disconnected.") }
         })
     }
 
@@ -168,19 +269,19 @@ public final class ClipboardSync: ObservableObject {
             [weak self, weak client] data, _, end, error in
             guard let self, let client, self.peer === client else { return }
             guard !end, error == nil, let data, data.count == size else {
-                self.stop("Clipboard disconnected.")
+                self.disconnect("Clipboard disconnected.")
                 return
             }
             if header {
                 let n = data.reduce(0) { $0 << 8 | Int($1) }
                 guard (4...TextClipboard.limit + 8).contains(n) else {
-                    self.stop("Invalid clipboard frame.")
+                    self.disconnect("Invalid clipboard frame.")
                     return
                 }
                 self.read(client, size: n, header: false)
             } else if self.receive(data), self.peer === client {
                 self.read(client, size: 4, header: true)
-            } else { self.stop("Clipboard session ended.") }
+            } else { self.disconnect("Clipboard session ended.") }
         }
     }
 
@@ -190,7 +291,8 @@ public final class ClipboardSync: ObservableObject {
             greeted = true
             board = TextClipboard(pasteboard())
             lastReply = now
-            deadline = now + 1800
+            deadline = persistent ? .infinity : now + 1800
+            message = ""
             state = .syncing
             send("SYNC")
             return true

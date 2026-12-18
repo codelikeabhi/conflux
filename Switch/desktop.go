@@ -171,6 +171,10 @@ func desktop(hw hardware, view graphical) error {
 			}
 		}
 		actions := desktopActions(p, active)
+		clipboard, hasClipboard := hw.(interface{ clipboardUI() error })
+		if hasClipboard {
+			actions = append([]trayAction{{"Clipboard Sync", "clipboard"}}, actions...)
+		}
 		labels := make([]string, len(actions))
 		for i, item := range actions {
 			labels[i] = item.title
@@ -187,6 +191,8 @@ func desktop(hw hardware, view graphical) error {
 		}
 		cmd := actions[n].command
 		switch cmd {
+		case "clipboard":
+			err = clipboard.clipboardUI()
 		case "quit":
 			return nil
 		case "status":

@@ -26,10 +26,16 @@ public final class SharingServer {
     public init() {}
 
     func parameters(_ identity: SharingIdentity, pin: String) throws -> NWParameters {
-        guard let fingerprint = SharingIdentity.normalize(pin), fingerprint != identity.fingerprint,
-            let local = sec_identity_create(identity.identity)
+        guard let fingerprint = SharingIdentity.normalize(pin), fingerprint != identity.fingerprint
         else {
             throw MonitorError("Enter the Linux certificate’s SHA-256 fingerprint.")
+        }
+        return try Self.localTLS(identity) { $0 == fingerprint }
+    }
+
+    static func localTLS(_ identity: SharingIdentity, accept: @escaping (String) -> Bool) throws -> NWParameters {
+        guard let local = sec_identity_create(identity.identity) else {
+            throw MonitorError("Cannot load the Mac certificate.")
         }
         let tls = NWProtocolTLS.Options()
         let options = tls.securityProtocolOptions
@@ -46,7 +52,7 @@ public final class SharingServer {
                     complete(false)
                     return
                 }
-                complete(SharingIdentity.digest(leaf) == fingerprint)
+                complete(accept(SharingIdentity.digest(leaf)))
             }, .main)
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true

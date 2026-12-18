@@ -27,7 +27,7 @@ Choose **This Mac** or **Other Computer** to change the picture on a single stan
 
 ### New in the Local 1.7 Build
 
-- [Clipboard Sync](Setup.md#clipboard-sync) shares new plain text with one Linux desktop. Open the clipboard icon beside **Refresh** to start or stop. It stays off until you pair both computers.
+- [Clipboard Sync](Setup.md#clipboard-sync) shares new plain text with one Linux desktop. Choose the clipboard icon beside **Refresh**. Pair once for **Automatic Sync** or choose **Temporary Sync** for 30 minutes. Pause at any time. The gear opens **Launch at Login** and **Forget Linux**.
 
 The locally built app uses an ad hoc signature by default. On the test Mac, macOS indexed the two actions but declined registration without an Apple Team ID. Native Shortcuts invocation remains unverified. If you have an Apple signing identity, build with `CONFLUX_SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" ./build.sh`, substituting the exact name from `security find-identity -v -p codesigning`.
 

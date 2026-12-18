@@ -181,7 +181,7 @@ func (d desktopClipboard) write(ctx context.Context, b []byte) error {
 	return nil
 }
 
-func (platform) syncClipboard() error {
+func temporaryClipboard() error {
 	d, err := localClipboard()
 	if err != nil {
 		return err

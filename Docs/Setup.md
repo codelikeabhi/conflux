@@ -11,18 +11,28 @@ Copy a snippet on your Mac and paste it on Linux, or copy a reply on Linux and p
 **Before pairing**, clear any sensitive clipboard contents and use a trusted local network. New text can overwrite the other clipboard. A password or token copied as ordinary text can cross the network. Stop sync before handling secrets.
 
 1. Run `echo "$XDG_SESSION_TYPE"` in the Linux desktop terminal. On Wayland install [wl-clipboard](https://man.archlinux.org/man/wl-clipboard.1.en). The compositor must support `wl-paste --watch` through data-control. On X11 install [xclip](https://man.archlinux.org/man/xclip.1.en). On Arch use `sudo pacman -S --needed wl-clipboard` or `sudo pacman -S --needed xclip` as appropriate.
-2. Run `conflux-switch clipboard` as your regular user. For a portable build run `./conflux-switch clipboard`. Leave the terminal open.
-3. Open Conflux on the Mac. Click the **clipboard icon beside Refresh**, enter the 64-digit Linux fingerprint, then choose **Pair for 30 Minutes**. Allow Local Network and incoming connections for Conflux if prompted.
-4. On Linux enter the Mac hostname or LAN IP without a port, then the Mac fingerprint. Verify all 64 digits on each device. Cancel on any mismatch. Type `SYNC` to start. If pairing takes more than three minutes, start again with a new Linux session.
-5. Copy a fresh, harmless line of text. After a moment, paste in an editor on the other machine. Try the reverse direction. Some terminal apps use Ctrl+Shift+C and Ctrl+Shift+V. Review pasted commands before running them.
-6. Choose **Stop Syncing** on the Mac or press Ctrl+C on Linux. A Mac sleep, a lost connection or 30 minutes also ends the session. Reconnecting requires another pairing. Stopping leaves the last copy available in each system clipboard.
+2. On the Mac, click the **clipboard icon** beside Refresh. Choose **Automatic Sync**. Allow Local Network and incoming connections for Conflux if prompted.
+3. On Linux, open **Conflux Switch → Clipboard Sync** and enter the Mac address shown. Or run `conflux-switch clipboard pair HOST` with that address. For a portable build, use `./conflux-switch` from a permanent location.
+4. Compare all six groups. If any differ, cancel. Otherwise confirm on both computers within three minutes. Linux starts a systemd user service at graphical login. On the Mac, open the gear in **Clipboard Sync** and enable **Launch at Login** to start Conflux when you sign in.
+5. Wait for **Syncing with Linux**, then copy a new line of text and paste it on the other computer. Try the reverse direction. Some terminals use Ctrl+Shift+C and Ctrl+Shift+V. Review commands before running them.
+
+### Pause, Resume or Forget
+
+- Choose **Pause Sync** on either side. Resume on the same computer. Pausing persists across launches. Conflux skips the current clipboard on each new connection, so you may need to copy again.
+- If the Mac changes IP, choose **Update Mac Address** on Linux. The saved fingerprint stays the same. If a computer’s identity changes, verify the device, forget the pairing on both sides and pair again.
+- Linux also accepts `conflux-switch clipboard status`, `pause`, `resume`, `address HOST` or `forget` after `conflux-switch clipboard`. The service runs independently of the Linux desktop window. Closing Conflux on Mac stops sync until it reopens.
+- If Linux stays disconnected, check `systemctl --user status conflux-clipboard`. Automatic sync needs a systemd user session with the display environment and a graphical session target. On other desktops use a temporary session.
+
+### Share for 30 Minutes
+
+Run `conflux-switch clipboard` on Linux. Choose **Temporary Sync** on Mac and enter the Linux fingerprint. Enter the Mac address and fingerprint on Linux. Verify all 64 digits on each screen before typing `SYNC`. Keep the terminal open. Choose **Stop Syncing** or press Ctrl+C to end early. A lost connection, Mac sleep or 30 minutes ends this temporary session.
 
 ### Scope and Privacy
 
 - Plain UTF-8 text up to 64 KiB. Conflux skips empty copies, binary data, file lists and recognized [Mac privacy markers](https://nspasteboard.org/) or KDE password hints. Other clipboard managers may save, reformat or redistribute text. Clearing a clipboard does not clear its peer.
-- Conflux uses mutually pinned TLS 1.3 over TCP 24801. The Linux session identity is temporary. The Mac keeps its TLS identity in its Conflux application support directory. Conflux does not log text or save a clipboard history. The initial clipboard is a baseline and is never intentionally sent.
+- Conflux uses mutually pinned TLS 1.3 over TCP 24801. Automatic pairing uses a separate code comparison on TCP 24802. The Linux key and Mac pin stay in a private `~/.config/Conflux/clipboard.json` file by default. Temporary sessions use a fresh Linux key. The Mac keeps its TLS identity in its Conflux application support directory. Conflux does not log text or save a clipboard history. The initial clipboard is a baseline and is never intentionally sent.
 - Very rapid copies can collapse into one update. Repeated identical Linux text may be skipped. If both computers copy at once, the Mac copy wins. Avoid copying while the other machine is unattended.
-- A missing Wayland watcher ends the session. On X11, only the regular clipboard is used. Highlighting text alone does not sync it. The feature has been exercised using virtual X11 and Wayland desktops and an encrypted loopback test. Windows clipboard sync is unavailable.
+- Mac sleep and lock notifications suspend sharing. Linux lock detection depends on the desktop’s ScreenSaver service. Pause manually before sensitive work. A missing Wayland watcher prevents sharing. On X11, only the regular clipboard is used. Highlighting text alone does not sync it. The feature has been exercised on Arch with KDE Wayland, virtual X11 and Wayland desktops, and an encrypted loopback test. Windows clipboard sync is unavailable.
 
 ## Receive a Linked Mouse on Linux
 

@@ -1,0 +1,440 @@
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/godbus/dbus/v5"
+)
+
+const clipUnit = "conflux-clipboard.service"
+
+func clipPaths() (string, string, error) {
+	root, err := os.UserConfigDir()
+	if err != nil {
+		return "", "", err
+	}
+	return filepath.Join(root, "Conflux", "clipboard.json"), filepath.Join(root, "systemd", "user", clipUnit), nil
+}
+
+func storePrivate(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".conflux-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), path)
+}
+
+func loadClip(path string) (clipPair, error) {
+	var p clipPair
+	info, err := os.Lstat(path)
+	if err != nil {
+		return p, err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 16384 {
+		return p, errors.New("clipboard settings must be private to your account")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return p, err
+	}
+	if json.Unmarshal(data, &p) != nil {
+		return p, errors.New("invalid clipboard settings")
+	}
+	return p, nil
+}
+
+func clipControl(args ...string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "systemctl", append([]string{"--user"}, args...)...)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("clipboard service: %s (%w)", strings.TrimSpace(string(b)), err)
+	}
+	return nil
+}
+
+func unitContents(exe string) (string, error) {
+	if !filepath.IsAbs(exe) || strings.ContainsAny(exe, "\r\n") {
+		return "", errors.New("invalid Conflux executable path")
+	}
+	quoted := strings.NewReplacer("\\", "\\\\", "\"", "\\\"", "%", "%%", "$", "$$").Replace(exe)
+	return `# Managed by Conflux
+[Unit]
+Description=Conflux Clipboard Sync
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+[Service]
+ExecStart="` + quoted + `" clipboard run
+Restart=on-failure
+RestartSec=12
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target
+`, nil
+}
+
+func manageClip(action string) error {
+	path, unit, err := clipPaths()
+	if err != nil {
+		return err
+	}
+	if data, e := os.ReadFile(unit); e == nil && !strings.HasPrefix(string(data), "# Managed by Conflux\n") {
+		return errors.New("existing service file is not managed by Conflux")
+	} else if e != nil && !errors.Is(e, os.ErrNotExist) {
+		return e
+	}
+	switch action {
+	case "pause", "forget":
+		if _, e := os.Stat(unit); e == nil {
+			if err = clipControl("disable", "--now", clipUnit); err != nil {
+				return err
+			}
+		}
+		if action == "forget" {
+			for _, f := range []string{unit, path} {
+				if err = os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+			}
+			return clipControl("daemon-reload")
+		}
+		return nil
+	case "resume":
+		p, e := loadClip(path)
+		if e != nil {
+			return e
+		}
+		if _, err = p.config(); err != nil {
+			return err
+		}
+		exe, e := os.Executable()
+		if e != nil {
+			return e
+		}
+		contents, e := unitContents(exe)
+		if e != nil {
+			return e
+		}
+		if err = storePrivate(unit, []byte(contents)); err != nil {
+			return err
+		}
+		if err = clipControl("daemon-reload"); err != nil {
+			return err
+		}
+		return clipControl("enable", "--now", clipUnit)
+	}
+	return errors.New("unknown clipboard action")
+}
+
+func setupClip(host string, approve func(string) bool) error {
+	path, _, err := clipPaths()
+	if err != nil {
+		return err
+	}
+	lock, err := acquire("clipboard-setup")
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if _, err = os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		return errors.New("already paired. Forget the current Mac before pairing again")
+	}
+	if _, err = localClipboard(); err != nil {
+		return err
+	}
+	if err = clipControl("show", "--property=Version"); err != nil {
+		return errors.New("sign in to the Linux desktop with systemd user services")
+	}
+	p, err := pairClipboard(context.Background(), host, approve)
+	if err != nil {
+		return err
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	if err = storePrivate(path, raw); err != nil {
+		return err
+	}
+	if err = manageClip("resume"); err != nil {
+		return fmt.Errorf("paired but could not start. Try conflux-switch clipboard resume: %w", err)
+	}
+	return nil
+}
+
+// DHCP can change the route. Keep the existing trust anchor and paused state.
+func changeClipHost(host string) error {
+	if !validHost(host) {
+		return errors.New("enter a Mac hostname or IP without a port")
+	}
+	path, _, err := clipPaths()
+	if err != nil {
+		return err
+	}
+	p, err := loadClip(path)
+	if err != nil {
+		return err
+	}
+	p.Host = host
+	if _, err = p.config(); err != nil {
+		return err
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return err
+	}
+	if err = storePrivate(path, raw); err != nil {
+		return err
+	}
+	return clipControl("try-restart", clipUnit)
+}
+
+func retryDelay(n int) time.Duration {
+	return time.Second * time.Duration(min(15, 1<<min(n, 4)))
+}
+
+func clipStatus(text string) {
+	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" {
+		path := filepath.Join(dir, "conflux-clipboard.status")
+		if old, err := os.ReadFile(path); err == nil && string(old) == text {
+			return
+		}
+		_ = storePrivate(path, []byte(text))
+	}
+}
+
+func clipSummary() string {
+	if clipControl("is-active", "--quiet", clipUnit) != nil {
+		return "Paused"
+	}
+	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" {
+		if data, err := os.ReadFile(filepath.Join(dir, "conflux-clipboard.status")); err == nil {
+			return clean(string(data))
+		}
+	}
+	return "Connecting"
+}
+
+func screenLocked(bus *dbus.Conn) bool {
+	if bus == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	var active bool
+	err := bus.Object("org.freedesktop.ScreenSaver", "/ScreenSaver").CallWithContext(ctx, "org.freedesktop.ScreenSaver.GetActive", dbus.FlagNoAutoStart).Store(&active)
+	return err == nil && active
+}
+
+func runClipboard(ctx context.Context) error {
+	path, _, err := clipPaths()
+	if err != nil {
+		return err
+	}
+	p, err := loadClip(path)
+	if err != nil {
+		return err
+	}
+	config, err := p.config()
+	if err != nil {
+		return err
+	}
+	lock, err := acquire("clipboard-worker")
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	d, err := localClipboard()
+	if err != nil {
+		return err
+	}
+	bus, _ := dbus.ConnectSessionBus()
+	if bus != nil {
+		defer bus.Close()
+	}
+	clipStatus("Connecting")
+	defer clipStatus("Paused")
+	delay := 0
+	for ctx.Err() == nil {
+		if screenLocked(bus) {
+			clipStatus("Desktop locked")
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-time.After(3 * time.Second):
+				continue
+			}
+		}
+		clipStatus("Waiting for Mac")
+		dialer := tls.Dialer{NetDialer: &net.Dialer{Timeout: 5 * time.Second}, Config: config}
+		c, e := dialer.DialContext(ctx, "tcp", net.JoinHostPort(p.Host, "24801"))
+		if e == nil && screenLocked(bus) {
+			c.Close()
+			continue
+		}
+		if e == nil {
+			connected, cancel := context.WithCancel(ctx)
+			events, watchErr := d.watch(connected)
+			if watchErr == nil {
+				go func() {
+					t := time.NewTicker(2 * time.Second)
+					defer t.Stop()
+					for {
+						select {
+						case <-connected.Done():
+							return
+						case <-t.C:
+							if screenLocked(bus) {
+								cancel()
+								return
+							}
+						}
+					}
+				}()
+				started := time.Now()
+				e = clipSession(connected, c, d, events, func() { clipStatus("Syncing with Mac") })
+				if time.Since(started) > 8*time.Second {
+					delay = 0
+				}
+			} else {
+				e = watchErr
+			}
+			cancel()
+			c.Close()
+		}
+		status := "Waiting for Mac"
+		if e != nil && strings.Contains(e.Error(), "fingerprint mismatch") {
+			status = "Mac identity changed. Check pairing."
+		}
+		if e != nil && strings.Contains(e.Error(), "clipboard watcher") {
+			status = "Check clipboard tools and desktop support."
+		}
+		clipStatus(status)
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(retryDelay(delay)):
+			delay++
+		}
+	}
+	return nil
+}
+
+func (platform) syncClipboard(args []string) error {
+	if len(args) == 0 {
+		return temporaryClipboard()
+	}
+	if len(args) == 2 && args[0] == "address" {
+		return changeClipHost(args[1])
+	}
+	if len(args) == 2 && args[0] == "pair" {
+		err := setupClip(args[1], func(code string) bool {
+			fmt.Println("Compare every group with your Mac:", code)
+			fmt.Println("Sync new text automatically at login. Unmarked passwords may sync.")
+			answer, err := prompt("If both codes match, confirm on the Mac and type PAIR here:")
+			return err == nil && answer == "PAIR"
+		})
+		if err == nil {
+			fmt.Println("Paired. Clipboard Sync starts at login. Pause with conflux-switch clipboard pause.")
+		}
+		return err
+	}
+	if len(args) == 1 {
+		switch args[0] {
+		case "run":
+			ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			defer cancel()
+			return runClipboard(ctx)
+		case "status":
+			path, _, err := clipPaths()
+			if err != nil {
+				return err
+			}
+			if _, err = loadClip(path); errors.Is(err, os.ErrNotExist) {
+				fmt.Println("Not paired")
+				return nil
+			} else if err != nil {
+				return err
+			}
+			fmt.Println(clipSummary())
+			return nil
+		case "resume", "pause", "forget":
+			return manageClip(args[0])
+		}
+	}
+	return errors.New("usage: conflux-switch clipboard [pair HOST | address HOST | status | pause | resume | forget]")
+}
+
+func (p platform) clipboardUI() error {
+	path, _, err := clipPaths()
+	if err != nil {
+		return err
+	}
+	saved, err := loadClip(path)
+	if errors.Is(err, os.ErrNotExist) {
+		result, e := zenity("--entry", "--title=Conflux • Clipboard Sync", "--text=On the Mac, choose Clipboard Sync → Automatic Sync. Enter the address shown there.", "--entry-text=").Output()
+		if e != nil {
+			return canceled
+		}
+		return setupClip(strings.TrimSpace(string(result)), func(code string) bool {
+			_, e := p.show(panel{"Compare with Your Mac", code + "\n\nConfirm on both devices only if all groups match. New plain text, including unmarked passwords, will sync automatically at login.", nil, "Codes Match"})
+			return e == nil
+		})
+	}
+	if err != nil {
+		return err
+	}
+	status := clipSummary()
+	action, label := "pause", "Pause Sync"
+	if status == "Paused" {
+		action, label = "resume", "Resume Sync"
+	}
+	n, err := p.show(panel{"Clipboard Sync", status + " • " + saved.Host + "\n\nPause before copying secrets. Closing the desktop app leaves automatic sync running.", []string{label, "Update Mac Address…", "Forget Mac…", "Back"}, "Choose"})
+	if err != nil {
+		return err
+	}
+	switch n {
+	case 0:
+		return manageClip(action)
+	case 1:
+		result, e := zenity("--entry", "--title=Update Mac Address", "--text=Enter this same Mac’s current local address. Its saved fingerprint stays the same.", "--entry-text="+saved.Host).Output()
+		if e != nil {
+			return canceled
+		}
+		return changeClipHost(strings.TrimSpace(string(result)))
+	case 2:
+		if _, err = p.show(panel{"Forget This Mac?", "Stop sync and delete the saved clipboard pairing and login service from this computer.", nil, "Forget Mac"}); err != nil {
+			return err
+		}
+		return manageClip("forget")
+	}
+	return nil
+}

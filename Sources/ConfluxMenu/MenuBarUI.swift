@@ -1,6 +1,7 @@
 import Combine
 import ConfluxKit
 import OSLog
+import ServiceManagement
 import SwiftUI
 
 enum Brand {
@@ -37,7 +38,7 @@ struct ConfluxMenu: App {
             Group {
                 if model.devices.window != nil {
                     Image(systemName: "keyboard.fill")
-                } else if model.clipboard.state == .syncing {
+                } else if model.clipboard.state == .syncing && !model.clipboard.paired {
                     Image(systemName: "doc.on.clipboard.fill")
                 } else if model.error != nil {
                     Image(systemName: "exclamationmark.triangle")
@@ -77,6 +78,18 @@ final class MenuModel: ObservableObject {
     let keys = KeyboardShortcutManager()
     let windows = WindowRestoration()
     let clipboard = ClipboardSync()
+    lazy var pairing = ClipboardPairing(sync: clipboard)
+    private var clipboardBlocks = Set<String>()
+    private func clipboardAvailability(_ key: String, blocked: Bool) {
+        if blocked {
+            clipboardBlocks.insert(key)
+            pairing.cancel()
+            clipboard.suspend()
+        } else {
+            clipboardBlocks.remove(key)
+            if clipboardBlocks.isEmpty { clipboard.wake() }
+        }
+    }
     private var clipboardChanges: AnyCancellable?
     let devices = DeviceManager()
     private var deviceChanges: AnyCancellable?
@@ -128,17 +141,38 @@ final class MenuModel: ObservableObject {
 
     func start() {
         guard observers.isEmpty else { return }
+        if CommandLine.arguments.contains("--enable-login"),
+            Bundle.main.bundleURL.pathExtension == "app", SMAppService.mainApp.status == .notRegistered {
+            do { try SMAppService.mainApp.register() }
+            catch { Logger().error("Could not enable Launch at Login. Check Login Items.") }
+        }
         keys.configure(availableShortcuts)
         devices.restart()
+        clipboard.wake()
+        let distributed = DistributedNotificationCenter.default()
+        for (event, locked) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
+            let token = distributed.addObserver(forName: .init(event), object: nil, queue: .main) {
+                [weak self] _ in self?.clipboardAvailability("lock", blocked: locked)
+            }
+            observers.append((distributed, token))
+        }
         let ws = NSWorkspace.shared.notificationCenter
         func observe(_ center: NotificationCenter, _ name: Notification.Name, sleep: Bool) {
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 guard let self else { return }
+                switch name {
+                case NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification:
+                    self.clipboardAvailability("sleep", blocked: sleep)
+                case NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification:
+                    self.clipboardAvailability("display", blocked: sleep)
+                case NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification:
+                    self.clipboardAvailability("session", blocked: sleep)
+                default: break
+                }
                 if name != NSApplication.didChangeScreenParametersNotification, self.sleeping != sleep {
                     self.sleeping = sleep
                     if sleep {
                         self.completeShortcut("The Mac went to sleep.")
-                        self.clipboard.stop()
                         self.windows.cancel()
                         self.queuedSource = nil
                         self.devices.sleep()
@@ -334,7 +368,22 @@ struct MenuBarUI: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header.frame(height: 70)
+            Group {
+                if pane == .clipboard, resetTarget == nil {
+                    HStack(spacing: 11) {
+                        if let mark = Brand.mark {
+                            Image(nsImage: mark).resizable().scaledToFit().frame(width: 39, height: 39)
+                                .accessibilityHidden(true)
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Clipboard Sync").font(.system(size: 16, weight: .semibold))
+                            Text("Mac ↔ Linux  ·  Plain Text").font(.system(size: 13)).foregroundStyle(detailColor)
+                        }
+                        Spacer()
+                        Button("Done") { model.pane = nil }
+                    }
+                } else { header }
+            }.frame(height: 70)
             Divider()
             // Changing the window's intrinsic height makes MenuBarExtra recenter
             // when it shrinks. Keep the same frame and swap only the middle pane.
@@ -395,10 +444,7 @@ struct MenuBarUI: View {
         switch pane {
         case .shortcuts: shortcutList
         case .clipboard:
-            VStack(alignment: .leading, spacing: 9) {
-                paneHeader("Clipboard Sync")
-                ClipboardPane(sync: model.clipboard, host: model.devices.host)
-            }
+            ClipboardPane(sync: model.clipboard, pairing: model.pairing, host: model.devices.host)
         case .devices:
             VStack(alignment: .leading, spacing: 10) {
                 paneHeader("Keyboard & Mouse")
@@ -499,7 +545,8 @@ struct MenuBarUI: View {
                     .font(.system(size: 15, weight: .medium)).frame(width: 30, height: 30)
             }
             .buttonStyle(PanelButton(selected: model.clipboard.state != .off, tile: true))
-            .accessibilityLabel("Clipboard Sync").help("Clipboard Sync")
+            .accessibilityLabel("Clipboard Sync").accessibilityValue(model.clipboard.summary)
+            .help("Clipboard Sync · " + model.clipboard.summary)
             .disabled(resetTarget != nil)
             ZStack {
                 if model.busy {
