@@ -16,10 +16,11 @@
   <a href="#help-improve-conflux">Contribute</a>
 </p>
 
-[![Watch One Desk, a 30-second animated introduction to Conflux](Docs/Previews/film.jpg)](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/Conflux-One-Desk.mp4)
+https://github.com/user-attachments/assets/2a42da42-62e8-4eac-a191-f11f7e0cc135
 
 <p align="center">
-  <a href="https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/Conflux-One-Desk.mp4">▶ Watch One Desk · 30 seconds</a>
+  <strong>One Desk</strong> · 30 seconds · Unmute for music ·
+  <a href="https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/Conflux-One-Desk.mp4">Download MP4 (1080p)</a>
 </p>
 
 Go from your work laptop to your personal computer without reaching for the monitor buttons. Conflux follows your Bluetooth devices or USB switch and selects the matching video input. Keep the keyboard, mouse and video cables you already use.
