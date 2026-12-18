@@ -13,6 +13,9 @@ public final class SharingServer {
     }
     public var onChange: ((Status) -> Void)?
     public private(set) var sending = false
+    public var pointerReceiver: Bool { status == .connected && session.pointerReceiver }
+    public var remoteKeyboard: Bool? { pointerReceiver ? session.remoteKeyboard : nil }
+    public var onKeyboardChange: (() -> Void)?
     private var listener: NWListener?
     private var client: NWConnection?
     private var session = DeskflowProtocol()
@@ -128,7 +131,9 @@ public final class SharingServer {
             }
             do {
                 let ready = self.session.ready
+                let keyboard = self.remoteKeyboard
                 let responses = try self.session.receive(bytes)
+                if keyboard != self.remoteKeyboard { self.onKeyboardChange?() }
                 responses.forEach(self.send)
                 if bytes == Array("CALV".utf8) { self.lastReply = ProcessInfo.processInfo.systemUptime }
                 if !ready && self.session.ready { self.status = .connected }
@@ -171,6 +176,7 @@ public final class SharingServer {
 
     public func enter() {
         guard !sending, status == .connected else { return }
+        guard !pointerReceiver || remoteKeyboard == true else { return }
         sending = true
         send(session.enter())
     }

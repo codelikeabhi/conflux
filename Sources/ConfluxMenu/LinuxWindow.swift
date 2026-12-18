@@ -21,7 +21,9 @@ final class LinuxWindow: NSWindow {
         title = "Conflux  ·  Linux"
         acceptsMouseMovedEvents = true
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        let label = NSTextField(labelWithString: "Press Control + Escape to return to the Mac.")
+        let label = NSTextField(labelWithString: server.pointerReceiver
+            ? "Switch your keyboard back to return to the Mac."
+            : "Press Control + Escape to return to the Mac.")
         instruction.font = .systemFont(ofSize: 16, weight: .semibold)
         let stack = NSStackView(views: [instruction, label])
         stack.orientation = .vertical
@@ -54,7 +56,8 @@ final class LinuxWindow: NSWindow {
         activity = ProcessInfo.processInfo.beginActivity(
             options: [.idleDisplaySleepDisabled, .userInitiated],
             reason: "Controlling Linux from Conflux")
-        instruction.stringValue = "Sending keyboard and mouse to Linux"
+        instruction.stringValue = server.pointerReceiver
+            ? "Sending pointer to Linux" : "Sending keyboard and mouse to Linux"
         server.enter()
         return server.sending
     }
@@ -96,6 +99,7 @@ final class LinuxWindow: NSWindow {
             if event.type != .keyDown && event.type != .keyUp { super.sendEvent(event) }
             return
         }
+        if server.pointerReceiver && [.keyDown, .keyUp, .flagsChanged].contains(event.type) { return }
         switch event.type {
         case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged:
             server.move(dx: Int(event.deltaX.rounded()), dy: Int(event.deltaY.rounded()))

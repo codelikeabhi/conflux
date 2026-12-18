@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export CGO_ENABLED=0 VERSION=1.6.0
+export CGO_ENABLED=0 VERSION=1.7.0
 case "${1:-}" in
     --packages) command -v nfpm >/dev/null || { echo "Install nFPM to build Linux packages." >&2; exit 1; } ;;
     "") ;;
@@ -23,10 +23,15 @@ for os in windows linux; do
         archive="Conflux-$VERSION-$os-$label"
         mkdir -p "$dest"
         (cd Switch; GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags '-s -w' -o "../$dest/$file" .)
-        cp Docs/Setup.md Packaging/Notices.txt LICENSE "$dest/"
-        (cd "$dest"; zip -qX - "$file" Setup.md Notices.txt LICENSE > "../../$archive.zip")
+        files=("$file" Setup.md Linked.md Notices.txt LICENSE)
+        if [[ "$os" == windows ]]; then
+            (cd Switch; GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags '-s -w -H=windowsgui -X main.launcher=desktop' -o "../$dest/Conflux.exe" .)
+            files+=(Conflux.exe)
+        fi
+        cp Docs/Setup.md Docs/Linked.md Packaging/Notices.txt LICENSE "$dest/"
+        (cd "$dest"; zip -qX - "${files[@]}" > "../../$archive.zip")
         if [[ "$os" == linux ]]; then
-            COPYFILE_DISABLE=1 tar "${owner[@]}" -czf "dist/$archive.tar.gz" -C "$dest" "$file" Setup.md Notices.txt LICENSE
+            COPYFILE_DISABLE=1 tar "${owner[@]}" -czf "dist/$archive.tar.gz" -C "$dest" "$file" Setup.md Linked.md Notices.txt LICENSE
             if [[ "${1:-}" == --packages ]]; then
                 # nFPM expands version and arch variables, but treats src as a literal path.
                 sed "s|@BINARY@|$dest/$file|" Packaging/nfpm.yaml > "dist/portable/nfpm-$arch.yaml"

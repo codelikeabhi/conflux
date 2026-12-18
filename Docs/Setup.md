@@ -1,6 +1,12 @@
 # Set Up Conflux Switch
 
-Use this guide for the Windows and Linux 1.6 preview. USB Switch Follow and dual-monitor presets are experimental. Confirm both directions at your own desk before relying on them. The Mac app has a separate native setup panel. You can mix operating systems on the same monitor.
+Set up your desk from the Windows or Linux app. You can switch from the system tray, follow your devices, or use keyboard shortcuts without an open terminal. The 1.7 preview also includes the original command-line tools.
+
+[Install](#start-the-client) · [Graphical Setup](#graphical-setup) · [Tray Menu](#tray-menu) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Recovery](#automation-and-recovery)
+
+## Receive a Linked Mouse on Linux
+
+To keep the mouse paired to your Mac and switch only your keyboard, run `conflux-switch receive-pointer` in a Linux desktop terminal. Select the paired keyboard. Enter the session fingerprint under **Devices → Network** on the Mac, start listening and enter the Mac host and matching fingerprint on Linux. Approve the desktop pointer permission. With both devices on the Mac, click **Link Mouse** and switch the keyboard to Linux. Switch it back to return. This requires BlueZ and an XDG Remote Desktop portal with pointer support. Leave other automatic controllers off. See the [Linked Mouse guide](Linked.md).
 
 ## Check the Hardware
 
@@ -12,7 +18,7 @@ Use this guide for the Windows and Linux 1.6 preview. USB Switch Follow and dual
 
 ## Start the Client
 
-Conflux Switch runs in a terminal under your normal user account. It starts no background service and opens no network listener. Use the Mac app as the controller for the LG 34U640B. Its Linux laptop needs no package for Bluetooth follow.
+Run Conflux as your regular desktop user. It starts no system service. Bluetooth and USB Follow work locally. If a different computer already handles both directions for your desk, you can leave this computer as it is. For the LG 34U640B use the Mac controller.
 
 ### Linux
 
@@ -20,21 +26,38 @@ Run `uname -m` to check your CPU. Pick one command for your distribution from th
 
 | System | x86_64 | aarch64 |
 |---|---|---|
-| Debian / Ubuntu | `sudo apt install ./conflux-switch_1.6.0-1_amd64.deb` | `sudo apt install ./conflux-switch_1.6.0-1_arm64.deb` |
-| Fedora | `sudo dnf install ./conflux-switch-1.6.0-1.x86_64.rpm` | `sudo dnf install ./conflux-switch-1.6.0-1.aarch64.rpm` |
-| Arch / Arch Linux ARM | `sudo pacman -U ./conflux-switch-1.6.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./conflux-switch-1.6.0-1-aarch64.pkg.tar.zst` |
+| Debian / Ubuntu | `sudo apt install ./conflux-switch_1.7.0-1_amd64.deb` | `sudo apt install ./conflux-switch_1.7.0-1_arm64.deb` |
+| Fedora | `sudo dnf install ./conflux-switch-1.7.0-1.x86_64.rpm` | `sudo dnf install ./conflux-switch-1.7.0-1.aarch64.rpm` |
+| Arch / Arch Linux ARM | `sudo pacman -U ./conflux-switch-1.7.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./conflux-switch-1.7.0-1-aarch64.pkg.tar.zst` |
 
-These local preview packages are unsigned. If you have the checksum list, run `sha256sum --ignore-missing -c Conflux-1.6.0-linux-SHA256SUMS` in your download folder and check for the name of your file and `OK`. They declare BlueZ and ddcutil dependencies. Open **Conflux Switch** in your application menu or run `conflux-switch`. This guide is installed at `/usr/share/doc/conflux-switch/Setup.md`. To remove the package use `sudo apt remove conflux-switch`, `sudo dnf remove conflux-switch` or `sudo pacman -R conflux-switch`.
+These local preview packages are unsigned. If you have the checksum list, run `sha256sum --ignore-missing -c Conflux-1.7.0-linux-SHA256SUMS` in your download folder and check for the name of your file and `OK`. They depend on BlueZ, ddcutil and Zenity. Open **Conflux Switch** in your application menu. The launcher runs `conflux-switch desktop` without opening a terminal. This guide is installed at `/usr/share/doc/conflux-switch/Setup.md`. To remove the package use `sudo apt remove conflux-switch`, `sudo dnf remove conflux-switch` or `sudo pacman -R conflux-switch`.
 
-**Portable Option** — Extract the Linux `.tar.gz` or ZIP for x64 or ARM64. Install BlueZ with `bluetoothctl` and `ddcutil` separately. On Arch use `bluez`, `bluez-utils` and `ddcutil`. Run `./conflux-switch` in the extracted folder. If your ZIP tool dropped the executable bit, run `chmod +x conflux-switch` first.
+**Portable Option** — Extract the Linux `.tar.gz` or ZIP for x64 or ARM64. Install BlueZ with `bluetoothctl` and `ddcutil` separately. On Arch use `bluez`, `bluez-utils` and `ddcutil`. Install Zenity for the graphical interface, then run `./conflux-switch desktop` from the extracted folder. For a terminal menu use `./conflux-switch` without arguments. If your ZIP tool dropped the executable bit, run `chmod +x conflux-switch` first.
 
 **Check Access** — Confirm that `ddcutil detect` sees the display as your regular user. For Bluetooth Follow, also check that `bluetoothctl devices Connected` lists the two devices. USB discovery reads the Linux USB device tree under `/sys/bus/usb/devices`. See [ddcutil permissions](https://www.ddcutil.com/i2c_permissions/). The client needs an external DRM connector with readable EDID and a DDC bus link. It works independently of X11 or Wayland.
 
 ### Windows 10 and 11
 
-Extract the Windows ZIP for x64 or ARM64. Open `conflux-switch.exe` from the extracted folder. It uses the Windows monitor configuration API and built-in Windows PowerShell to query paired Bluetooth and Bluetooth LE endpoints. USB Switch Follow uses Windows SetupAPI and can run without Bluetooth or PowerShell. Device policies may block PowerShell or Windows Runtime access. Leave security settings intact.
+Extract the Windows ZIP for x64 or ARM64. Open **Conflux.exe** for the graphical app. Keep **conflux-switch.exe** for scripts and the terminal menu. Both use the Windows monitor configuration API. Bluetooth discovery uses built-in Windows PowerShell. USB Switch Follow uses Windows SetupAPI and can run without Bluetooth or PowerShell. Device policies may block PowerShell or Windows Runtime access. Leave security settings intact.
+
+## Graphical Setup
+
+1. Open **Conflux.exe** on Windows or **Conflux Switch** on Linux. Choose **Compatibility Report** to check the monitor without changing inputs.
+2. Choose **Set Up Monitor Only** for manual control and shortcuts, **Set Up Bluetooth Follow** for a keyboard and mouse, or **Set Up USB Switch** for shared USB peripherals. Select a monitor. Follow the device prompts if shown.
+3. Keep this computer full screen. For a two-computer setup, choose **Two Computers** when asked. Map the other input. USB-C may be listed as DisplayPort.
+4. Choose **Run Test** to switch away and back. Keep your peripherals here. If the original picture does not return, select its input using the monitor controls.
+5. Choose **Save Setup** only if you saw both pictures in order. A canceled or failed test leaves the existing setup unchanged. To add another display, use **Set Up Second Monitor** after the first round trip.
+6. Choose an input to switch manually. For automatic switching select **Follow Devices**, **Keyboard Shortcuts** or the combined option and click **Enable**. Choose **Minimize to Tray** to keep the controls available in the background.
+
+**Check Background Status** shows the latest device state or error. Choose **Pause Follow and Shortcuts** to edit your setup. Closing the main window quits Conflux. Re-enable background controls the next time you launch it.
+
+The Windows interface uses native Win32 dialogs. Linux uses GTK dialogs through Zenity. If startup fails on Linux, run `conflux-switch desktop` in a terminal to check for a missing Zenity installation or desktop session. You can use the [terminal setup](#connect-the-monitor) even without graphical tools.
+
+USB Switch Follow and two-monitor workspaces are experimental. Linux graphical setup has been exercised in a virtual desktop with a simulated monitor. The Windows app has been cross-compiled and awaits a live Windows desktop test.
 
 ## Connect the Monitor
+
+These steps cover the optional terminal menu. Open `conflux-switch.exe` on Windows or run `conflux-switch` on Linux.
 
 **Manual Switching** · If you only want shortcuts or commands, choose **Set Up Monitor Only**. Select the monitor and second input, then follow steps 4 and 5 below. This skips Bluetooth discovery.
 
@@ -51,12 +74,12 @@ Extract the Windows ZIP for x64 or ARM64. Open `conflux-switch.exe` from the ext
 
 The physical switch moves your USB peripherals. Conflux changes the video input when the learned devices leave or return.
 
-1. Connect the switch to this computer. Choose **Set Up USB Switch**, select the monitor and type `LEARN`. Keep other USB connections unchanged.
-2. When prompted, press the physical switch once. Wait eight seconds and press it again. Keep the monitor on this computer during learning. Conflux waits up to 35 seconds and displays the group that moved. Confirm with `YES` only if the list matches your switch.
-3. Choose **Two Computers** for one awake controller or **Arrival Mode** on each participating computer. Choose the second connected input. Type `TEST` to check both directions, then `YES` only if both pictures appeared. Recover with the monitor’s Input menu if needed.
+1. Connect the switch to this computer. Choose **Set Up USB Switch**, select the monitor and click **Start Learning** or type `LEARN` in the console. Keep other USB connections unchanged.
+2. When prompted, press the physical switch once. Wait eight seconds and press it again. Keep the monitor on this computer during learning. Conflux waits up to 35 seconds and displays the group that moved. Choose **Use This Group** or type `YES` in the console only if the list matches your switch.
+3. Choose **Two Computers** for one awake controller or **Arrival Mode** on each participating computer. Choose the second connected input. Select **Run Test** and **Save Setup** only after seeing both pictures. In the console use `TEST` followed by `YES`. Recover with the monitor’s Input menu if needed.
 4. Choose **Follow Devices**. Wait for **USB here**. Press the switch, wait for the new picture and let Conflux finish its readback before pressing again.
 
-Conflux checks the USB group every 1.5 seconds while following and waits for three seconds of stable presence or absence. Startup, long gaps, scan errors and unrelated device changes reset detection. A full disconnect or prolonged power loss can look like a button press. Choose Arrival Mode on both hosts to avoid switching away on a disconnect. Stop using Ctrl+C before unplugging the switch. Moving ports or changing peripherals may require learning again. Setup saves hashes of USB identities locally, without reading key presses.
+Conflux checks the USB group every 1.5 seconds while following and waits for three seconds of stable presence or absence. Startup, long gaps, scan errors and unrelated device changes reset detection. A full disconnect or prolonged power loss can look like a button press. Choose Arrival Mode on both hosts to avoid switching away on a disconnect. Pause Follow or press Ctrl+C in the console before unplugging the switch. Moving ports or changing peripherals may require learning again. Setup saves hashes of USB identities locally, without reading key presses.
 
 ## Two Monitors
 
@@ -79,13 +102,15 @@ Choose **Compatibility Report** or run `conflux-switch report` for a read-only c
 
 ## Tray Menu
 
-After verifying a monitor, choose **Show Tray Menu** or run `conflux-switch tray`. Keep the console open and right-click the Conflux icon. Choose a verified destination or a mixed preset. Reopen the menu to see the last result. If an action fails, check the terminal before retrying. **Quit Tray** stops tray controls.
+Choose **Minimize to Tray** in the graphical app after verifying a monitor. Right-click the Conflux icon to select a destination or a mixed preset. Active Follow and shortcut controls keep running. Choose **Open Conflux** to return to your settings or **Quit Conflux** to exit.
 
-Windows uses the [notification area](https://learn.microsoft.com/en-us/windows/win32/shell/notification-area). Check hidden icons if needed. Linux requires a desktop with [StatusNotifierItem](https://specifications.freedesktop.org/status-notifier-item/latest-single/) and D-Bus menu support. If the tray is unavailable, use the terminal menu. These preview controls are for manual switching. To follow devices at the same time, run `conflux-switch watch` in a second terminal. Stop the tray and listener before changing setup.
+Windows uses the [notification area](https://learn.microsoft.com/en-us/windows/win32/shell/notification-area). Check hidden icons if needed. Linux requires a desktop with [StatusNotifierItem](https://specifications.freedesktop.org/status-notifier-item/latest-single/) and D-Bus menu support. If your desktop lacks a compatible host, keep the app window open.
+
+The separate `conflux-switch tray` command provides a manual tray menu for terminal users. Keep its console open and choose **Quit Tray** when finished. Close terminal listeners before starting the graphical app.
 
 ## Keyboard Shortcuts
 
-After setup, choose **Keyboard Shortcuts**. With device following configured, choose **Shortcuts Only** or combine shortcuts with **Bluetooth Follow** or **USB Switch Follow**. Keep the window open. Press Ctrl+C to stop. The keyboard must send keys to the computer running Conflux.
+After setup, choose **Keyboard Shortcuts**. Choose **Follow Devices + Keyboard Shortcuts** to enable both modes. If using the terminal menu, leave the console open and press Ctrl+C to stop. The keyboard must send keys to the computer running Conflux.
 
 | Platform | This Computer | Other Computer |
 |---|---|---|
@@ -99,7 +124,7 @@ $env:CONFLUX_KEYS = "78"
 .\conflux-switch.exe shortcuts
 ```
 
-**Linux** · Approve the [desktop shortcut request](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html) if prompted. Your desktop decides which keys to assign. Check the terminal for the approved combinations. To suggest 7 and 8, run `CONFLUX_KEYS=78 conflux-switch shortcuts`.
+**Linux** · Approve the [desktop shortcut request](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html) if prompted. Your desktop decides which keys to assign. Check the desktop shortcut settings for the approved combinations. To suggest 7 and 8, run `CONFLUX_KEYS=78 conflux-switch shortcuts`.
 
 If your desktop lacks the portal, bind `/usr/bin/conflux-switch home` and `/usr/bin/conflux-switch other` as custom keyboard shortcuts in the desktop settings. For a portable installation use the absolute path to the executable. In Arrival Mode only bind `home`.
 
@@ -109,6 +134,7 @@ Run with a single argument instead of using the menu. For a portable Linux build
 
 | Command | Purpose |
 |---|---|
+| `conflux-switch desktop` | Open the graphical desktop controls |
 | `conflux-switch scan` | Read-only compatibility check |
 | `conflux-switch report` | Print a compatibility report without identifiers |
 | `conflux-switch setup --usb` | Learn a USB switch and test the monitor |
@@ -125,7 +151,7 @@ Run with a single argument instead of using the menu. For a portable Linux build
 | `conflux-switch home` | Select the saved local input |
 | `conflux-switch other` | Select the verified second input in two-computer mode |
 
-Run one listener per computer. Stop it with Ctrl+C before changing your setup. If the monitor is busy, wait for the current switch to finish. The profile is stored under `Conflux/switch.json` in the user configuration directory, typically `~/.config` on Linux or `%AppData%` on Windows. Run setup again after re-pairing, moving cables or replacing a monitor.
+Run one listener per computer. Pause in the app or press Ctrl+C in the terminal before changing your setup. If the monitor is busy, wait for the current switch to finish. The profile is stored under `Conflux/switch.json` in the user configuration directory, typically `~/.config` on Linux or `%AppData%` on Windows. Run setup again after re-pairing, moving cables or replacing a monitor.
 
 If Bluetooth Follow misses a transfer, return both devices to the controller, wait for **Both here**, and switch them individually within 20 seconds. Switching both at the same instant resembles turning Bluetooth off. If both peripherals go to sleep, a false switch is also possible. In Arrival Mode, leave both devices on the other computer long enough for the local watcher to see **Both away**.
 

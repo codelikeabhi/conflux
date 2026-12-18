@@ -13,7 +13,7 @@ struct DevicesPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 3) {
-                ForEach(DeviceManager.Mode.allCases.filter { !standard || $0 != .network }, id: \.self) {
+                ForEach(DeviceManager.Mode.allCases.filter { !devices.arrivalOnly || $0 != .network }, id: \.self) {
                     choice in
                     Button {
                         devices.select(choice)
@@ -169,24 +169,37 @@ struct DevicesPane: View {
         VStack(alignment: .leading, spacing: 8) {
             if devices.listening, let local = devices.identity {
                 HStack {
-                    Text("This Mac")
+                    Text(devices.pointerReceiver ? "Linked Mouse" : "This Mac")
                         .fontWeight(.semibold)
                     Spacer()
                     Button("Stop") { devices.stopListening() }
                 }
-                Text("\(devices.host)  ·  TCP 24800").lineLimit(1).truncationMode(.middle)
-                Text("Match this fingerprint on Linux").foregroundStyle(detail)
-                Text(String(local.fingerprint.prefix(32)) + "\n" + String(local.fingerprint.suffix(32)))
-                    .font(.system(size: 14, weight: .medium, design: .monospaced)).textSelection(.enabled)
-                if devices.status == .connected {
+                if devices.status != .connected {
+                    Text("\(devices.host)  ·  TCP 24800").lineLimit(1).truncationMode(.middle)
+                    Text("Match this fingerprint on Linux").foregroundStyle(detail)
+                    Text(String(local.fingerprint.prefix(32)) + "\n" + String(local.fingerprint.suffix(32)))
+                        .font(.system(size: 14, weight: .medium, design: .monospaced)).textSelection(.enabled)
+                }
+                if devices.pointerReceiver {
+                    if devices.link.armed {
+                        Label("Switch your keyboard to Linux", systemImage: "keyboard")
+                        Button("Cancel Link") { devices.stopSending() }
+                    } else {
+                        peripheral(true, devices.keyboard, devices.pair?.keyboard)
+                        peripheral(false, devices.mouse, devices.pair?.mouse)
+                        Text("Start with both devices on Mac. Only the pointer follows your keyboard to Linux.")
+                            .foregroundStyle(detail).fixedSize(horizontal: false, vertical: true)
+                        Button("Link Mouse") { devices.linkMouse() }.disabled(!devices.canLink)
+                    }
+                } else if devices.status == .connected {
                     HStack {
                         Button("Send to Linux") { devices.begin() }
-                            .disabled(busy || mode == nil)
+                            .disabled(busy || (mode == nil && devices.standardReady?() != true))
                         Spacer()
                         Text("⌃ Esc to return").foregroundStyle(detail)
                     }
                 } else {
-                    Text("Connect from Deskflow with TLS enabled.")
+                    Text("Connect from Conflux or Deskflow on Linux.")
                         .foregroundStyle(detail)
                 }
             } else {
@@ -200,7 +213,7 @@ struct DevicesPane: View {
                             devices.pin = pin
                             devices.message = nil
                         } else {
-                            devices.message = "Copy all 64 digits from Deskflow."
+                            devices.message = "Copy all 64 digits from Linux."
                         }
                     }
                 }
@@ -229,7 +242,7 @@ struct DevicesPane: View {
 
     private var pinHint: String {
         if devices.pin.isEmpty {
-            return "Paste the fingerprint from Deskflow on Linux."
+            return "Paste the fingerprint from the Linux receiver."
         }
         if SharingIdentity.normalize(devices.pin) != nil {
             return "Check both lines before starting."
@@ -269,6 +282,6 @@ struct DevicesPane: View {
                 ).allowsHitTesting(false)
             )
             .accessibilityLabel("Linux SHA-256 Certificate Fingerprint")
-            .accessibilityHint("Enter the 64 hexadecimal digits shown by Deskflow.")
+            .accessibilityHint("Enter the 64 hexadecimal digits shown on Linux.")
     }
 }

@@ -25,10 +25,10 @@ type portalKey struct {
 
 // Subscribe before making either request. The portal can emit Response
 // before returning the request handle, including on permission denial.
-func portalRequest(ctx context.Context, bus *dbus.Conn, signals <-chan *dbus.Signal, method string, args ...any) (options, string, error) {
+func portalRequest(ctx context.Context, bus *dbus.Conn, signals <-chan *dbus.Signal, api, method string, args ...any) (options, string, error) {
 	var path dbus.ObjectPath
 	desktop := bus.Object(portalName, desktopPath)
-	if err := desktop.CallWithContext(ctx, shortcutsAPI+"."+method, 0, args...).Store(&path); err != nil {
+	if err := desktop.CallWithContext(ctx, api+"."+method, 0, args...).Store(&path); err != nil {
 		return nil, "", err
 	}
 	var owner string
@@ -43,6 +43,9 @@ func portalRequest(ctx context.Context, bus *dbus.Conn, signals <-chan *dbus.Sig
 			if !ok {
 				return nil, "", errors.New("desktop disconnected")
 			}
+			if s.Sender == owner && s.Name == sessionAPI+".Closed" && len(args) > 0 && s.Path == args[0] {
+				return nil, "", errors.New("desktop session closed during setup")
+			}
 			if s.Sender != owner || s.Path != path || s.Name != requestAPI+".Response" {
 				continue
 			}
@@ -52,7 +55,7 @@ func portalRequest(ctx context.Context, bus *dbus.Conn, signals <-chan *dbus.Sig
 				return nil, "", err
 			}
 			if code != 0 {
-				return nil, "", errors.New("shortcut permission canceled or denied")
+				return nil, "", fmt.Errorf("%s permission canceled or denied", api)
 			}
 			return result, owner, nil
 		}
@@ -79,7 +82,7 @@ func portalLoop(ctx context.Context, keys []binding, events chan string) error {
 			return err
 		}
 	}
-	info, owner, err := portalRequest(setup, bus, signals, "CreateSession", options{
+	info, owner, err := portalRequest(setup, bus, signals, shortcutsAPI, "CreateSession", options{
 		"session_handle_token": dbus.MakeVariant("conflux"),
 	})
 	if err != nil {
@@ -98,7 +101,7 @@ func portalLoop(ctx context.Context, keys []binding, events chan string) error {
 		}})
 	}
 	fmt.Println("Approve the shortcuts in your desktop’s dialog if prompted.")
-	result, sender, err := portalRequest(setup, bus, signals, "BindShortcuts", session, offered, "", options{})
+	result, sender, err := portalRequest(setup, bus, signals, shortcutsAPI, "BindShortcuts", session, offered, "", options{})
 	if err != nil {
 		return err
 	}

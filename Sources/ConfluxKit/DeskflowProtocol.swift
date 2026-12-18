@@ -18,6 +18,8 @@ enum Wire {
 
 struct DeskflowProtocol {
     static let hello = Wire.packet("Synergy", [0, 1, 0, 6])
+    private(set) var pointerReceiver = false
+    private(set) var remoteKeyboard: Bool?
     private var greeted = false
     private(set) var ready = false
     private var left = 0, top = 0, width = 0, height = 0
@@ -33,10 +35,14 @@ struct DeskflowProtocol {
             guard body.count > 15, body.starts(with: Self.hello.dropFirst(4)),
                 Wire.number(body[11..<15]) == body.count - 15
             else { throw invalid }
+            pointerReceiver = body.dropFirst(15).elementsEqual("ConfluxPointer/1".utf8)
             greeted = true
             return [Wire.packet("QINF")]
         }
         switch String(decoding: body.prefix(4), as: UTF8.self) {
+        case "KBRD":
+            guard ready, pointerReceiver, body.count == 5, body[4] <= 1 else { throw invalid }
+            remoteKeyboard = body[4] == 1
         case "DINF":
             guard body.count == 18 else { throw invalid }
             func signed(_ i: Int) -> Int {
@@ -82,6 +88,7 @@ struct DeskflowProtocol {
     }
 
     mutating func key(code: Int, symbol: Int, mask: Int, down: Bool) -> Data? {
+        guard !pointerReceiver else { return nil }
         let button = code + 1
         if !down {
             guard let symbol = keys.removeValue(forKey: button) else { return nil }
@@ -102,6 +109,9 @@ struct DeskflowProtocol {
     }
 
     mutating func move(dx: Int, dy: Int) -> Data {
+        if pointerReceiver {
+            return Wire.packet("DMRM", Wire.word(Int(Int16(clamping: dx))) + Wire.word(Int(Int16(clamping: dy))))
+        }
         x = min(max(left, x + dx), left + width - 1)
         y = min(max(top, y + dy), top + height - 1)
         return Wire.packet("DMMV", Wire.word(x) + Wire.word(y))

@@ -79,9 +79,48 @@ final class DeviceManager: ObservableObject {
     private var asleep = false
     private let server = SharingServer()
     private var switched = false
+    @Published private(set) var link = LinkedPointer()
+    var pointerReceiver: Bool { server.pointerReceiver }
+    var canLink: Bool {
+        pair?.both == true && server.remoteKeyboard == false && displayAvailable
+    }
+    private var displayAvailable: Bool {
+        !asleep && !arrivalOnly && monitorBusy?() == false
+            && (activeMode?() == .single || standardReady?() == true)
+    }
+
+    func linkMouse() {
+        guard !link.armed else { return }
+        sample()
+        guard mode == .network, pointerReceiver, canLink else { return }
+        message = nil
+        link.arm(pair, remote: server.remoteKeyboard)
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now(), repeating: 0.6, leeway: .milliseconds(70))
+        timer.setEventHandler { [weak self] in self?.checkLink() }
+        check = timer
+        timer.resume()
+    }
+
+    private func checkLink() {
+        guard mode == .network, pointerReceiver else { return }
+        sample()
+        guard link.armed else { objectWillChange.send(); return }
+        var next = link
+        let target = next.update(pair, remote: server.remoteKeyboard,
+            at: ProcessInfo.processInfo.systemUptime, available: displayAvailable)
+        if next != link { link = next }
+        if target == .hdmi1 { begin() }
+        if !next.armed {
+            stopSending()
+            message = target == .usbC ? "Link ended. Link again for the next switch."
+                : "Link paused. Check both devices and the display."
+        }
+    }
 
     init() {
         if mode != .usb || usbGroup.isEmpty { usbEnabled = false }
+        server.onKeyboardChange = { [weak self] in self?.checkLink() }
         server.onChange = { [weak self] status in
             guard let self else { return }
             self.status = status
@@ -300,7 +339,9 @@ final class DeviceManager: ObservableObject {
     }
 
     func begin() {
-        guard status == .connected, window == nil, let layout = activeMode?(), !asleep else { return }
+        let layout: DisplayModeManager? = standardReady?() == true ? .single : activeMode?()
+        guard status == .connected, window == nil, let layout, !asleep, !arrivalOnly,
+            !pointerReceiver || link.away else { return }
         message = nil
         let screen = LinuxWindow(server: server)
         window = screen
@@ -313,6 +354,10 @@ final class DeviceManager: ObservableObject {
                 self.message = "Couldn’t focus the Linux window."
                 self.stopSending()
                 return
+            }
+            if self.pointerReceiver {
+                self.checkLink()
+                guard self.window === screen, self.displayAvailable else { self.stopSending(); return }
             }
             if layout == .single {
                 self.switched = true
@@ -332,6 +377,11 @@ final class DeviceManager: ObservableObject {
     }
 
     func stopSending() {
+        if mode == .network {
+            link = LinkedPointer()
+            check?.cancel()
+            check = nil
+        }
         guard let current = window else { return }
         window = nil
         current.finish()
