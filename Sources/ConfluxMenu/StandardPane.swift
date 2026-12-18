@@ -10,7 +10,7 @@ struct StandardPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let profile = model.profile {
-                Text("Input source").font(.headline)
+                Text("Input").font(.headline)
                 GlassGroup {
                     HStack(spacing: 10) {
                         port("This Mac", profile.home, .usbC)
@@ -18,41 +18,48 @@ struct StandardPane: View {
                     }
                 }
                 Divider()
-                Label(
-                    model.devices.mode == .bluetooth
-                        ? (model.devices.following.ready ? "Bluetooth follow ready" : "Watching both devices")
-                        : "Bluetooth follow off", systemImage: "keyboard")
-                Text(
-                    profile.arrivalOnly
-                        ? "This Mac selects its input only when both devices arrive."
-                        : "Choose Bluetooth in Devices. Switch the keyboard and mouse about three seconds apart."
-                )
-                .foregroundStyle(.secondary)
+                Button {
+                    model.pane = .devices
+                } label: {
+                    HStack {
+                        Label(
+                            model.devices.mode == .bluetooth ? "Bluetooth" : "Set up Bluetooth",
+                            systemImage: "keyboard")
+                        Spacer()
+                        if model.devices.mode == .bluetooth {
+                            Text(profile.arrivalOnly ? "On arrival" : "Two computers")
+                                .foregroundStyle(.secondary)
+                        }
+                        Image(systemName: "chevron.right")
+                    }.padding(.horizontal, 4)
+                }
             } else if model.tested != nil {
-                Text("Did both pictures appear?").font(.headline)
+                Text("Did you see both screens?").font(.headline)
                 Text(
-                    "Only save if you saw the other computer and then this Mac. Otherwise use the monitor to return and check your cables."
+                    "Save only if the other computer appeared, then this Mac returned."
                 )
                 HStack {
                     Button("Cancel") { model.tested = nil }
                     Spacer()
-                    Button("Save verified inputs") { model.confirmTest() }.buttonStyle(
+                    Button("Save inputs") { model.confirmTest() }.buttonStyle(
                         PanelButton(selected: true, padded: true))
                 }
             } else {
                 Text("This Mac  ·  " + StandardInput.label(input.current)).font(.headline)
                 Text(
-                    "Show this Mac full screen. Select the other connected input below. USB-C may appear as DP."
+                    "Use full screen. USB-C may appear as DP."
                 )
                 Picker("Other input", selection: $target) {
-                    Text("Select an input").tag(0)
+                    Text("Choose…").tag(0)
                     ForEach(input.ports.filter { $0 != input.current }, id: \.self) { value in
                         Text(StandardInput.label(value)).tag(value)
                     }
                 }
-                Toggle("Only switch on arrival (3+ computers)", isOn: $arrival)
+                Toggle("Arrival mode (3+ computers)", isOn: $arrival)
+                    .help(
+                        "Run Conflux on each computer. Each one selects its input when both devices arrive.")
                 Text(
-                    "The test switches away and back. If the link drops, return using the monitor’s Input menu."
+                    "The test switches away and back. If needed, return via the monitor’s Input menu."
                 )
                 .foregroundStyle(.secondary)
                 Button("Test both inputs") {
@@ -62,7 +69,7 @@ struct StandardPane: View {
                 }.buttonStyle(PanelButton(selected: true, padded: true)).disabled(
                     target == 0 || target == input.current)
             }
-        }.font(.system(size: 12)).disabled(model.busy)
+        }.font(.system(size: 13)).disabled(model.busy)
     }
 
     private func port(_ title: String, _ value: Int, _ source: InputSourceManager) -> some View {

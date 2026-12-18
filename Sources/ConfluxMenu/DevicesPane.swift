@@ -32,16 +32,8 @@ struct DevicesPane: View {
                 peripheral(true, devices.keyboard, devices.pair?.keyboard)
                 peripheral(false, devices.mouse, devices.pair?.mouse)
                 Divider()
-                if devices.mode == .off {
-                    Text(
-                        standard
-                            ? "Select Bluetooth to follow both devices after testing your inputs."
-                            : "Automatic switching is off. Select Bluetooth to follow both devices or Network to send input to a Linux receiver."
-                    )
-                    .foregroundStyle(detail)
-                } else {
-                    Text(bluetoothHint).foregroundStyle(detail)
-                }
+                Text(devices.mode == .off ? "Switch inputs manually." : bluetoothHint)
+                    .font(.system(size: 13)).foregroundStyle(detail)
             }
         }
         .font(.system(size: 12))
@@ -51,25 +43,25 @@ struct DevicesPane: View {
 
     private var bluetoothHint: String {
         if let error = devices.message { return error }
-        if devices.pair == nil { return "Connect and select one distinct Bluetooth keyboard and mouse." }
+        if devices.pair == nil { return "Choose a keyboard and mouse." }
         if standard && devices.arrivalOnly {
-            return "This Mac requests its input only when both devices return."
+            return "Both devices must return to switch to this Mac."
         }
-        if !standard && mode != .single { return "Display switching pauses outside Single mode." }
+        if !standard && mode != .single { return "Choose Single to resume switching." }
         if devices.following.expectingReturn {
-            return "Switch both devices back to the Mac to return to its input."
+            return "Switch both devices back to return."
         }
         if devices.following.awaitingConfirmation {
-            return "Checking both devices before switching inputs…"
+            return "Checking the connection…"
         }
         if devices.following.waitingForSecond {
-            return "Switch the other device within 20 seconds of the first."
+            return "Switch the second device now."
         }
         if !devices.following.ready {
-            return "Return both devices to the Mac. When ready, switch them about three seconds apart."
+            return "Reconnect both devices to this Mac."
         }
         return
-            "Switch one device, wait three seconds, then switch the other. Sleeping devices can also disconnect."
+            "Switch the devices about 3 seconds apart."
     }
 
     private func peripheral(_ keyboard: Bool, _ selected: Peripheral?, _ connected: Bool?) -> some View {
@@ -100,13 +92,13 @@ struct DevicesPane: View {
         VStack(alignment: .leading, spacing: 8) {
             if devices.listening, let local = devices.identity {
                 HStack {
-                    Text(devices.status == .connected ? "Receiver connected" : "Waiting for Linux")
+                    Text("This Mac")
                         .fontWeight(.semibold)
                     Spacer()
                     Button("Stop") { devices.stopListening() }
                 }
                 Text("\(devices.host)  ·  TCP 24800").lineLimit(1).truncationMode(.middle)
-                Text("Verify this Mac’s SHA-256 on Linux").foregroundStyle(detail)
+                Text("Match this fingerprint on Linux").foregroundStyle(detail)
                 Text(String(local.fingerprint.prefix(32)) + "\n" + String(local.fingerprint.suffix(32)))
                     .font(.system(size: 14, weight: .medium, design: .monospaced)).textSelection(.enabled)
                 if devices.status == .connected {
@@ -114,10 +106,10 @@ struct DevicesPane: View {
                         Button("Send to Linux") { devices.begin() }
                             .disabled(busy || mode == nil)
                         Spacer()
-                        Text("Return with ⌃ Esc").foregroundStyle(detail)
+                        Text("⌃ Esc to return").foregroundStyle(detail)
                     }
                 } else {
-                    Text("Use Deskflow in client mode with TLS and fingerprint checks enabled.")
+                    Text("Connect from Deskflow with TLS enabled.")
                         .foregroundStyle(detail)
                 }
             } else {
@@ -131,7 +123,7 @@ struct DevicesPane: View {
                             devices.pin = pin
                             devices.message = nil
                         } else {
-                            devices.message = "Copy 64 hexadecimal digits from Deskflow on Linux."
+                            devices.message = "Copy all 64 digits from Deskflow."
                         }
                     }
                 }
@@ -160,16 +152,16 @@ struct DevicesPane: View {
 
     private var pinHint: String {
         if devices.pin.isEmpty {
-            return "Copy the certificate fingerprint from Deskflow on Linux. Keep TLS enabled."
+            return "Paste the fingerprint from Deskflow on Linux."
         }
         if SharingIdentity.normalize(devices.pin) != nil {
-            return "64 digits entered. Check both lines before starting. Control + Escape returns to the Mac."
+            return "Check both lines before starting."
         }
         let digits = devices.pin.filter { !$0.isWhitespace && $0 != ":" }
         if !digits.allSatisfy({ $0.isASCII && $0.isHexDigit }) {
-            return "Use only digits 0–9 and letters A–F. Colons are optional."
+            return "Use 0–9 and A–F. Colons are optional."
         }
-        return "\(digits.count) of 64 digits entered."
+        return "\(digits.count) of 64 digits"
     }
 
     private var fingerprintField: some View {

@@ -186,7 +186,7 @@ final class MenuModel: ObservableObject {
                 do {
                     if let reply = try result.get(), self.error == nil {
                         if case .input(let source) = action {
-                            self.feedback = "\(source.name) requested · Input unverified"
+                            self.feedback = "\(source.name) requested"
                         } else {
                             self.feedback = reply
                         }
@@ -289,6 +289,8 @@ struct MenuBarUI: View {
     @Environment(\.accessibilityReduceTransparency) private var opaque
     enum Pane { case shortcuts, devices, help }
     private var pane: Pane? { model.pane }
+    @State private var helpTopic: HelpTopic? = .recovery
+    private enum HelpTopic { case recovery, timing, inset }
 
     private var detailColor: Color {
         Color(white: scheme == .dark ? 0.84 : 0.29)
@@ -299,7 +301,7 @@ struct MenuBarUI: View {
             if let operation = model.operation { return operation }
             guard let input = model.input else { return "Check DDC/CI" }
             return model.standardReady
-                ? "Current input  ·  " + StandardInput.label(input.current) : "Set up monitor inputs"
+                ? "Input  ·  " + StandardInput.label(input.current) : "Choose inputs"
         }
         guard let snapshot = model.snapshot else {
             return model.busy ? "Connecting…" : "Display unavailable"
@@ -307,7 +309,7 @@ struct MenuBarUI: View {
         if let operation = model.operation { return operation }
         if model.devices.listening {
             return model.devices.status == .connected
-                ? "Linux receiver connected" : "Waiting for Linux receiver"
+                ? "Linux connected" : "Waiting for Linux"
         }
         if keys.warning != nil { return "Check keyboard shortcuts" }
         if !snapshot.healthy { return "Incomplete DDC response" }
@@ -318,10 +320,10 @@ struct MenuBarUI: View {
             if follow.ready { return "Bluetooth follow ready" }
             if follow.waitingForSecond { return "Waiting for second device" }
             if follow.awaitingConfirmation { return "Checking device switch…" }
-            if follow.expectingReturn { return "Waiting for both to return" }
-            return "Reconnect both devices to arm"
+            if follow.expectingReturn { return "Both devices away" }
+            return "Reconnect both devices"
         }
-        return "DDC connected  ·  34U640B"
+        return "DDC connected"
     }
 
     var body: some View {
@@ -403,9 +405,9 @@ struct MenuBarUI: View {
             Button {
                 model.run()
             } label: {
-                Text("Refresh status").padding(.horizontal, 16).frame(height: 32)
+                Text("Try again").padding(.horizontal, 16).frame(height: 32)
             }.buttonStyle(PanelButton(selected: true)).disabled(model.busy)
-            Button(model.standard ? "Use LG 34U640B controls" : "Set up a different monitor") {
+            Button(model.standard ? "Use LG 34U640B controls" : "Set up another monitor") {
                 model.useStandard(!model.standard)
             }.disabled(model.busy)
             if model.standard && model.profile != nil {
@@ -455,13 +457,15 @@ struct MenuBarUI: View {
     private var sources: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                heading("Input source")
+                heading("Input")
                 Spacer()
                 Group {
                     switch mode {
                     case .single:
-                        Text("Active input unknown")
-                            .help("The LG reports the same value on USB-C and HDMI 1.")
+                        if let last = model.snapshot?.lastRequest {
+                            Text("Last request · \(last.source.name)")
+                                .help("Sent \(last.date.formatted()). This LG cannot confirm which input is visible.")
+                        }
                     case .pip: Text("Close PIP to switch")
                     case .pbp: Text("Select Single to switch")
                     case nil: Text("Refresh to check mode")
@@ -506,7 +510,7 @@ struct MenuBarUI: View {
 
     private var modes: some View {
         VStack(alignment: .leading, spacing: 8) {
-            heading("Display mode")
+            heading("Layout")
             if mode == .pip {
                 HStack(spacing: 10) {
                     Image(systemName: "pip").foregroundStyle(Color.blue)
@@ -575,8 +579,8 @@ struct MenuBarUI: View {
     private var shortcutList: some View {
         VStack(alignment: .leading, spacing: 12) {
             paneHeader("Keyboard shortcuts")
-            Text("Hold Control, Option and Command with the key you choose.").font(.system(size: 12))
-                .foregroundStyle(detailColor)
+            Text("⌃ Control     ⌥ Option     ⌘ Command")
+                .font(.system(size: 12)).foregroundStyle(detailColor)
             Divider()
             ForEach(
                 Shortcut.allCases.filter {
@@ -588,7 +592,7 @@ struct MenuBarUI: View {
                     Spacer()
                     Text("⌃⌥⌘").foregroundStyle(detailColor)
                     Picker(
-                        item.title,
+                        model.standard ? (item == .mac ? "This Mac" : "Other computer") : item.title,
                         selection: Binding(
                             get: { keys.selected[item] ?? 0 },
                             set: { keys.bind(item, to: $0) })
@@ -604,30 +608,51 @@ struct MenuBarUI: View {
     }
 
     private var help: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             paneHeader("Monitor help")
             Divider()
             if model.standard {
-                heading("Standard DDC/CI")
-                Text(
-                    "Use full screen with DDC/CI enabled. USB-C may report a DisplayPort input. If the picture disappears, use the monitor’s Input menu."
-                )
-                Button("Reset input setup") { model.useStandard(true) }.disabled(model.busy)
-                Button("Use LG 34U640B controls") { model.useStandard(false) }.disabled(model.busy)
+                heading("Return to this Mac")
+                Text("Choose the Mac’s input on the monitor. USB-C may appear as DisplayPort.")
+                    .foregroundStyle(detailColor)
+                heading("Missing inputs?")
+                Text("Enable DDC/CI and use full screen.").foregroundStyle(detailColor)
+                HStack {
+                    Button("Reset inputs") { model.useStandard(true) }
+                    Button("Use LG 34U640B") { model.useStandard(false) }
+                }.disabled(model.busy)
             } else {
-                heading("Linux on HDMI 1")
-                Text(
-                    "Use 3440 × 1440 at 100 Hz for HDMI 2.1 or 50 Hz for HDMI 1.4. For PBP, choose 1720 × 1440 at 60 Hz."
+                topic(.recovery, "Return to this Mac", "On the LG, choose Input → USB-C.")
+                topic(
+                    .timing, "Linux resolution",
+                    "HDMI 2.1   3440 × 1440 at 100 Hz\nHDMI 1.4   3440 × 1440 at 50 Hz\nPBP           1720 × 1440 at 60 Hz"
                 )
-                heading("Picture in Picture")
-                Text("Choose PIP and the second source on the monitor. Close PIP here to return to Single.")
-                heading("Recover the Mac display")
-                Text("Use the joystick to select Input → USB-C.")
-                Button("Set up a different monitor") { model.useStandard(true) }.disabled(model.busy)
+                topic(
+                    .inset, "Picture in Picture",
+                    "Start PIP on the LG. Use Close PIP in Conflux to return to Single.")
+                Divider()
+                Button("Set up another monitor") { model.useStandard(true) }.disabled(model.busy)
             }
         }
-        .font(.system(size: 12))
-        .fixedSize(horizontal: false, vertical: true)
+        .font(.system(size: 13))
+    }
+
+    private func topic(_ id: HelpTopic, _ title: String, _ tip: String) -> some View {
+        DisclosureGroup(
+            isExpanded: Binding(
+                get: { helpTopic == id },
+                set: { open in
+                    if open { helpTopic = id } else if helpTopic == id { helpTopic = nil }
+                })
+        ) {
+            Text(tip).foregroundStyle(detailColor)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 3)
+        } label: {
+            heading(title)
+        }
+        .buttonStyle(.plain)
     }
 
     private var footer: some View {

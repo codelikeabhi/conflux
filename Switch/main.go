@@ -88,7 +88,7 @@ func save(p Profile) error {
 	return os.Rename(f.Name(), path)
 }
 func setup(hw hardware) error {
-	fmt.Println("Connect both Bluetooth devices to this computer. Show its input full screen.")
+	fmt.Println("Connect both devices here and use full screen.")
 	displays, err := hw.screens()
 	if err != nil {
 		return err
@@ -97,7 +97,7 @@ func setup(hw hardware) error {
 	for _, s := range displays {
 		names = append(names, s.Name)
 	}
-	n, err := choose("Which monitor should follow the devices?", names)
+	n, err := choose("Choose a monitor", names)
 	if err != nil {
 		return err
 	}
@@ -118,14 +118,14 @@ func setup(hw hardware) error {
 	for _, d := range devices {
 		names = append(names, d.Name)
 	}
-	n, err = choose("Choose your connected keyboard", names)
+	n, err = choose("Choose a keyboard", names)
 	if err != nil {
 		return err
 	}
 	p.Keyboard = devices[n]
 	names = append(names[:n], names[n+1:]...)
 	devices = append(devices[:n], devices[n+1:]...)
-	n, err = choose("Choose your connected mouse", names)
+	n, err = choose("Choose a mouse", names)
 	if err != nil {
 		return err
 	}
@@ -134,14 +134,14 @@ func setup(hw hardware) error {
 		return errors.New("choose two distinct devices with stable identities")
 	}
 	mode, err := choose("How should switching work?", []string{
-		"Two computers — this computer controls both directions",
-		"Two or more — each computer selects its own input when both devices arrive",
+		"Two computers — switch both ways from here",
+		"Arrival mode — switch only when both devices arrive here",
 	})
 	if err != nil {
 		return err
 	}
-	fmt.Println("This computer currently reports", label(p.Home))
-	fmt.Println("Names are hints. USB-C may appear as DisplayPort. Check your monitor menu.")
+	fmt.Println("Current input", label(p.Home))
+	fmt.Println("Check the port. USB-C can appear as DisplayPort.")
 	var others []int
 	names = nil
 	for _, port := range ports {
@@ -150,7 +150,7 @@ func setup(hw hardware) error {
 			names = append(names, label(port))
 		}
 	}
-	n, err = choose("Choose a connected input for the round-trip test", names)
+	n, err = choose("Choose a second connected input", names)
 	if err != nil {
 		return err
 	}
@@ -158,10 +158,10 @@ func setup(hw hardware) error {
 	if mode == 0 {
 		p.Other = target
 	}
-	fmt.Printf("\nTest %s → %s → %s. Leave both devices here during the test.\n", label(p.Home), label(target), label(p.Home))
-	fmt.Println("If the monitor stops answering, use its Input menu to return to this computer.")
-	fmt.Println("The test only returns automatically after a successful readback.")
-	answer, err := prompt("Type TEST to try the two switches, or Enter to cancel.")
+	fmt.Printf("\nTest %s → %s → %s. Keep both devices here.\n", label(p.Home), label(target), label(p.Home))
+	fmt.Println("If the test stalls, return via the monitor’s Input menu.")
+	fmt.Println("Automatic return requires a reply from the monitor.")
+	answer, err := prompt("Type TEST to switch away and back, or Enter to cancel.")
 	if err != nil || answer != "TEST" {
 		return errors.New("setup canceled without a write")
 	}
@@ -176,7 +176,7 @@ func setup(hw hardware) error {
 	if err = save(p); err != nil {
 		return err
 	}
-	fmt.Println("Saved locally. Choose Follow on this computer to start.")
+	fmt.Println("Saved. Choose Follow devices to start.")
 	return nil
 }
 func roundTrip(hw hardware, p Profile, target int, wait func(time.Duration)) error {
@@ -190,11 +190,11 @@ func roundTrip(hw hardware, p Profile, target int, wait func(time.Duration)) err
 	return change(hw, p.Screen.ID, target, p.Home, wait)
 }
 func watch(hw hardware, p Profile) error {
-	fmt.Println("Watching paired devices. Keep this window open. Press Ctrl+C to stop.")
+	fmt.Println("Following devices. Ctrl+C stops switching.")
 	if p.Other == 0 {
-		fmt.Println("Arrival mode. Only this computer's input will be requested.")
+		fmt.Println("Arrival mode selects this input only.")
 	} else {
-		fmt.Println("Switch the devices one at a time, about five seconds apart.")
+		fmt.Println("Switch devices about five seconds apart.")
 	}
 	var f follower
 	var last string
@@ -316,7 +316,7 @@ func menu(hw hardware) {
 	}
 	fmt.Println("Conflux • Bluetooth monitor switching")
 	for {
-		n, err := choose("Choose an action", []string{"Check compatibility (read only)", "Set up devices and monitor", "Follow devices", "Show saved setup", "Switch to this computer", "Switch to the other computer", "Quit"})
+		n, err := choose("Choose an action", []string{"Check compatibility (read only)", "Set up devices and monitor", "Follow devices", "View setup", "This computer", "Other computer", "Quit"})
 		if err != nil || n == 6 {
 			return
 		}
