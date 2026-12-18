@@ -57,6 +57,11 @@ func shortcutInput(p Profile, id string) int {
 }
 
 func listen(hw hardware, p Profile, follow, keys bool) error {
+	fmt.Println("Keep this window open. Ctrl+C stops switching.")
+	return service(context.Background(), hw, p, follow, keys, func(s string) { fmt.Println(s) })
+}
+
+func service(parent context.Context, hw hardware, p Profile, follow, keys bool, notify func(string)) error {
 	if follow && p.Manual {
 		return errors.New("choose Bluetooth or USB switch setup to enable device following")
 	}
@@ -71,13 +76,12 @@ func listen(hw hardware, p Profile, follow, keys bool) error {
 		if !ok {
 			return errors.New("shortcuts unavailable on this platform")
 		}
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(parent)
 		defer cancel()
 		events = make(chan string, 1)
 		stopped = make(chan error, 1)
 		go func() { stopped <- provider.shortcuts(ctx, controls, events) }()
 	}
-	fmt.Println("Keep this window open. Ctrl+C stops switching.")
 	var next <-chan time.Time
 	if follow {
 		if len(p.USB) > 0 {
@@ -97,6 +101,8 @@ func listen(hw hardware, p Profile, follow, keys bool) error {
 		var target int
 		var active hardware = hw
 		select {
+		case <-parent.Done():
+			return nil
 		case err := <-stopped:
 			return err
 		case id := <-events:
@@ -121,18 +127,21 @@ func listen(hw hardware, p Profile, follow, keys bool) error {
 				}
 			}
 			if status != last {
-				fmt.Println(status)
+				notify(status)
 				last = status
 			}
 			next = time.After(1500 * time.Millisecond)
 		}
+		if parent.Err() != nil {
+			return nil
+		}
 		if target == 0 {
 			continue
 		}
-		fmt.Println("Requesting", label(target))
+		notify("Requesting " + label(target))
 		transaction, err := acquire("display")
 		if err != nil {
-			fmt.Println(err)
+			notify(err.Error())
 			continue
 		}
 		preset := "home"
@@ -145,6 +154,7 @@ func listen(hw hardware, p Profile, follow, keys bool) error {
 			return err
 		}
 
+		notify("Monitor reported " + label(target))
 		// Preserve a return that happened during a slow DDC readback.
 		if usb.stable == usbAway && target == p.Other {
 			usb.last = time.Now().Round(0)

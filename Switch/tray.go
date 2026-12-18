@@ -18,12 +18,14 @@ type trayProvider interface {
 
 type trayAction struct{ title, command string }
 type trayMenu struct {
-	items        []trayAction
-	run          func(string) error
-	quit         chan struct{}
-	mu           sync.Mutex
-	busy, closed bool
-	status       string
+	agent           *desktopAgent
+	items           []trayAction
+	run             func(string) error
+	quit            chan struct{}
+	mu              sync.Mutex
+	busy, closed    bool
+	desktop, reopen bool
+	status          string
 }
 
 func newTray(p Profile, run func(string) error) *trayMenu {
@@ -44,6 +46,16 @@ func newTray(p Profile, run func(string) error) *trayMenu {
 func (m *trayMenu) state() (string, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if !m.busy && m.agent != nil {
+		if active, s := m.agent.state(); active {
+			if s != "" {
+				return "Conflux • " + s, false
+			}
+			return "Conflux • Background Controls", false
+		} else if s != "" && s != "Paused" {
+			return "Controls stopped • Open Conflux", false
+		}
+	}
 	return m.status, m.busy
 }
 
@@ -56,7 +68,8 @@ func (m *trayMenu) choose(id int, changed func()) {
 		return
 	}
 	action := m.items[id-1]
-	if action.command == "quit" {
+	if action.command == "quit" || action.command == "open" {
+		m.reopen = action.command == "open"
 		m.closed = true
 		close(m.quit)
 		m.mu.Unlock()
@@ -74,6 +87,9 @@ func (m *trayMenu) choose(id int, changed func()) {
 		if err != nil {
 			fmt.Println(err)
 			m.status = "Check Conflux terminal"
+			if m.desktop {
+				m.status = "Switch stopped"
+			}
 		}
 		m.mu.Unlock()
 		changed()

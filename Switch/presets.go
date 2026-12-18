@@ -66,7 +66,7 @@ func report(hw hardware, p Profile, w io.Writer) error {
 		return errors.New("display discovery failed")
 	}
 	if len(displays) == 0 {
-		fmt.Fprintln(w, "No standard displays detected")
+		fmt.Fprintln(w, "No standard displays detected. Enable DDC/CI and check the cable and dock.")
 		return nil
 	}
 	for i, d := range displays {

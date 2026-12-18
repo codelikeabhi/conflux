@@ -50,6 +50,10 @@ func (s usbSet) minus(other usbSet) []string {
 // Require a stable departure followed by the exact original USB topology.
 // No keyboard input is needed while the switch is pointing at the other host.
 func learnUSB(hw hardware, wait func(time.Duration)) ([]string, error) {
+	return captureUSB(hw, wait, nil)
+}
+
+func captureUSB(hw hardware, wait func(time.Duration), names *[]string) ([]string, error) {
 	before, err := usbScan(hw)
 	if err != nil {
 		return nil, err
@@ -79,7 +83,11 @@ func learnUSB(hw hardware, wait func(time.Duration)) ([]string, error) {
 			if returned == 3 {
 				fmt.Println("Moved with the USB switch")
 				for _, id := range group {
-					fmt.Println(" •", before[id])
+					if names != nil {
+						*names = append(*names, before[id])
+					} else {
+						fmt.Println(" •", before[id])
+					}
 				}
 				return group, nil
 			}
@@ -104,18 +112,17 @@ func learnUSB(hw hardware, wait func(time.Duration)) ([]string, error) {
 	return nil, errors.New("no stable USB round trip detected in 35 seconds. Check that the switch actually disconnects the devices")
 }
 
-func setupUSB(hw hardware, wait func(time.Duration)) ([]string, error) {
-	fmt.Println("Connect the USB switch here. Leave other USB devices alone. Disconnect storage safely first.")
-	answer, err := prompt("Type LEARN when ready to press the switch twice.")
+func (g guide) setupUSB(hw hardware, wait func(time.Duration)) ([]string, error) {
+	answer, err := g.confirm("Learn Your USB Switch", "Start with the USB switch connected here. Eject storage safely. After starting, press the switch, wait eight seconds and press it again. Keep other USB connections unchanged.", "Start Learning", "LEARN")
 	if err != nil || answer != "LEARN" {
 		return nil, errors.New("USB setup canceled")
 	}
-	group, err := learnUSB(hw, wait)
+	var names, group []string
+	g.working("Press the switch now. Wait eight seconds, then press again. The picture stays here.", func() { group, err = captureUSB(hw, wait, &names) })
 	if err != nil {
 		return nil, err
 	}
-	fmt.Println("Unplugging or losing power to this entire group can also trigger a switch.")
-	answer, err = prompt("Did these devices move together? Type YES to use this group.")
+	answer, err = g.confirm("Confirm USB Devices", strings.Join(names, "\n")+"\n\nDid all of these devices move together? Losing power to this group can also trigger a switch.", "Use This Group", "YES")
 	if err != nil || answer != "YES" {
 		return nil, errors.New("USB setup canceled")
 	}

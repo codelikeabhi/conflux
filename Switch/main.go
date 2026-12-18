@@ -95,6 +95,10 @@ func save(p Profile) error {
 const missingDisplay = "No compatible display. Enable DDC/CI, wake the screen and check the cable. For the LG 34U640B, use Conflux on Mac."
 
 func setup(hw hardware, mode string, wait func(time.Duration)) error {
+	return guide{}.configure(hw, mode, wait)
+}
+
+func (g guide) configure(hw hardware, mode string, wait func(time.Duration)) error {
 	manual := mode == "setup --manual"
 	usb := mode == "setup --usb"
 	add := mode == "setup --second"
@@ -110,9 +114,9 @@ func setup(hw hardware, mode string, wait func(time.Duration)) error {
 		}
 		manual = true
 	}
-	fmt.Println("Show this computer full screen and wake the other computer.")
+	intro := "Show this computer full screen. Wake the other computer. Saving replaces the previous setup."
 	if !manual && !usb {
-		fmt.Println("Connect your Bluetooth keyboard and mouse here before continuing.")
+		intro += " Connect both Bluetooth devices here."
 	}
 	displays, err := hw.screens()
 	if err != nil {
@@ -123,7 +127,7 @@ func setup(hw hardware, mode string, wait func(time.Duration)) error {
 		if len(displays) == 0 {
 			return errors.New("no distinct second monitor detected")
 		}
-		fmt.Println("Choose the same second computer as on your first monitor. This replaces any saved second monitor.")
+		intro = "Show this computer full screen. Choose the same second computer as on your first monitor. Saving replaces the previous second monitor."
 	} else if len(displays) == 0 {
 		return errors.New(missingDisplay)
 	}
@@ -131,28 +135,31 @@ func setup(hw hardware, mode string, wait func(time.Duration)) error {
 	for _, s := range displays {
 		names = append(names, s.Name)
 	}
-	n, err := choose("Choose a Monitor", names)
+	n, err := g.pick("Choose a Monitor", intro, names)
 	if err != nil {
 		return err
 	}
 	p := Profile{Screen: displays[n]}
-	r, ports, err := snapshot(hw, p.Screen.ID)
+	var r Reading
+	var ports []int
+	g.working("Reading the monitor’s inputs…", func() { r, ports, err = snapshot(hw, p.Screen.ID) })
 	if err != nil {
 		return err
 	}
 	p.Home = r.Current
 	arrival := 0
 	if usb {
-		p.USB, err = setupUSB(hw, wait)
+		p.USB, err = g.setupUSB(hw, wait)
 		if err != nil {
 			return err
 		}
-		arrival, err = choose("How should switching work?", []string{"Two Computers — switch both ways from here", "Arrival Mode — switch only when the USB group arrives here"})
+		arrival, err = g.pick("Follow Mode", "Keep one controller awake for two computers. Use Arrival Mode on every computer for larger setups.", []string{"Two Computers — switch both ways from here", "Arrival Mode — switch only when the USB group arrives here"})
 		if err != nil {
 			return err
 		}
 	} else if !manual {
-		devices, err := hw.devices()
+		var devices []Device
+		g.working("Looking for connected Bluetooth devices…", func() { devices, err = hw.devices() })
 		if err != nil {
 			return fmt.Errorf("%w. For shortcuts without Bluetooth, choose Set Up Monitor Only", err)
 		}
@@ -163,14 +170,14 @@ func setup(hw hardware, mode string, wait func(time.Duration)) error {
 		for _, d := range devices {
 			names = append(names, d.Name)
 		}
-		n, err = choose("Choose a Keyboard", names)
+		n, err = g.pick("Choose a Keyboard", "Select the connected Bluetooth keyboard that moves between computers.", names)
 		if err != nil {
 			return err
 		}
 		p.Keyboard = devices[n]
 		names = append(names[:n], names[n+1:]...)
 		devices = append(devices[:n], devices[n+1:]...)
-		n, err = choose("Choose a Mouse", names)
+		n, err = g.pick("Choose a Mouse", "Select the Bluetooth mouse you use with this keyboard.", names)
 		if err != nil {
 			return err
 		}
@@ -178,7 +185,7 @@ func setup(hw hardware, mode string, wait func(time.Duration)) error {
 		if !p.valid() {
 			return errors.New("choose two distinct devices with stable identities")
 		}
-		arrival, err = choose("How should switching work?", []string{
+		arrival, err = g.pick("Follow Mode", "Keep one controller awake for two computers. Use Arrival Mode on every computer for larger setups.", []string{
 			"Two Computers — switch both ways from here",
 			"Arrival Mode — switch only when both devices arrive here",
 		})
@@ -188,8 +195,7 @@ func setup(hw hardware, mode string, wait func(time.Duration)) error {
 	} else {
 		p.Manual = true
 	}
-	fmt.Println("Current input", label(p.Home))
-	fmt.Println("Check the port. USB-C can appear as DisplayPort.")
+
 	var others []int
 	names = nil
 	for _, port := range ports {
@@ -198,7 +204,7 @@ func setup(hw hardware, mode string, wait func(time.Duration)) error {
 			names = append(names, label(port))
 		}
 	}
-	n, err = choose("Choose a Second Connected Input", names)
+	n, err = g.pick("Other Input", "This computer uses "+label(p.Home)+". Select the port for the other computer. USB-C can appear as DisplayPort.", names)
 	if err != nil {
 		return err
 	}
@@ -206,17 +212,16 @@ func setup(hw hardware, mode string, wait func(time.Duration)) error {
 	if arrival == 0 {
 		p.Other = target
 	}
-	fmt.Printf("\nTest %s → %s → %s.\n", label(p.Home), label(target), label(p.Home))
-	fmt.Println("If the test stalls, return via the monitor’s Input menu.")
-	fmt.Println("Automatic return requires a reply from the monitor.")
-	answer, err := prompt("Type TEST to switch away and back, or Enter to cancel.")
+	details := fmt.Sprintf("%s → %s → %s.\n\nThe display will switch away and back. Keep your devices here. If the monitor stops responding, restore the original input using its Input menu.", label(p.Home), label(target), label(p.Home))
+	answer, err := g.confirm("Test Both Inputs", details, "Run Test", "TEST")
 	if err != nil || answer != "TEST" {
 		return errors.New("setup canceled without a write")
 	}
-	if err = roundTrip(hw, p, target, wait); err != nil {
+	g.working("Testing both inputs. If the picture does not return, use the monitor’s Input menu.", func() { err = roundTrip(hw, p, target, wait) })
+	if err != nil {
 		return fmt.Errorf("%w. Restore this computer with the monitor controls. No new profile saved", err)
 	}
-	answer, err = prompt("Did the other picture appear and this one return? Type YES to save.")
+	answer, err = g.confirm("Confirm Both Pictures", "Did the other computer appear and this picture return? Save only if you saw both pictures.", "Save Setup", "YES")
 	if err != nil || answer != "YES" {
 		return errors.New("no new profile saved")
 	}
@@ -250,7 +255,7 @@ func roundTrip(hw hardware, p Profile, target int, wait func(time.Duration)) err
 	return change(hw, p.Screen.ID, target, p.Home, wait)
 }
 
-const usage = "conflux-switch [scan | report | setup [--manual | --usb | --second] | status | tray | watch [--shortcuts] | shortcuts | home | other | mixed | reverse-mixed]"
+const usage = "conflux-switch [desktop | scan | report | setup [--manual | --usb | --second] | status | tray | watch [--shortcuts] | shortcuts | home | other | mixed | reverse-mixed]"
 
 // An OS lock is released even when a terminal closes or the process crashes.
 func acquire(name string) (*os.File, error) {
@@ -383,8 +388,20 @@ func action(hw hardware, cmd string) error {
 }
 func menu(hw hardware) {
 	args := os.Args[1:]
+	if len(args) > 0 && args[0] == "receive-pointer" {
+		if receiver, ok := hw.(interface{ receivePointer([]string) error }); ok {
+			if err := receiver.receivePointer(os.Args[2:]); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			return
+		}
+	}
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "help") {
 		fmt.Println(usage)
+		if _, ok := hw.(interface{ receivePointer([]string) error }); ok {
+			fmt.Println("conflux-switch receive-pointer   Link a Mac mouse for a Linux desktop session")
+		}
 		return
 	}
 	if len(args) == 2 && ((args[0] == "watch" && args[1] == "--shortcuts") || (args[0] == "setup" && slices.Contains([]string{"--manual", "--usb", "--second"}, args[1]))) {
