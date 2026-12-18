@@ -18,6 +18,7 @@ cp "$icons/icon_128x128.png" "$resources/Mark.png"
 cp "$out/ConfluxMenu" "$app/Contents/MacOS/Conflux"
 cp "$out/conflux" "$dest/conflux"
 cp LICENSE "$resources/LICENSE"
+cp Switch/compatibility.json Switch/slots.py "$resources/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -28,11 +29,11 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>Conflux</string>
 <key>CFBundleIconFile</key><string>Conflux.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.7.0</string>
-<key>CFBundleVersion</key><string>22</string>
+<key>CFBundleShortVersionString</key><string>1.8.0</string>
+<key>CFBundleVersion</key><string>23</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
-<key>NSLocalNetworkUsageDescription</key><string>Connect to another computer on your local network when you choose to share input or clipboard text.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Find nearby computers and connect when you choose to share input, text or a file.</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

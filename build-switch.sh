@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export CGO_ENABLED=0 VERSION=1.7.0
+export CGO_ENABLED=0 VERSION=1.8.0
 case "${1:-}" in
     --packages) command -v nfpm >/dev/null || { echo "Install nFPM to build Linux packages." >&2; exit 1; } ;;
     "") ;;
@@ -13,6 +13,7 @@ if tar --version | grep -q bsdtar; then
 else
     owner=(--owner=0 --group=0 --numeric-owner)
 fi
+guides=(Setup.md Linked.md Transfers.md Diagnostics.md CompatibilityDatabase.md Updates.md Preview18.md)
 for os in windows linux; do
     for arch in amd64 arm64; do
         label="$arch"
@@ -23,18 +24,23 @@ for os in windows linux; do
         archive="Conflux-$VERSION-$os-$label"
         mkdir -p "$dest"
         (cd Switch; GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags '-s -w' -o "../$dest/$file" .)
-        files=("$file" Setup.md Linked.md Notices.txt LICENSE)
+        files=("$file" "${guides[@]}" Notices.txt LICENSE)
         if [[ "$os" == windows ]]; then
             (cd Switch; GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags '-s -w -H=windowsgui -X main.launcher=desktop' -o "../$dest/Conflux.exe" .)
             files+=(Conflux.exe)
         fi
-        cp Docs/Setup.md Docs/Linked.md Packaging/Notices.txt LICENSE "$dest/"
+        cp Packaging/Notices.txt LICENSE "$dest/"
+        for guide in "${guides[@]}"; do
+            cp "Docs/$guide" "$dest/"
+        done
+        # The source guide also serves the previous published release.
+        sed "s/1\.7\.0/$VERSION/g" Docs/Setup.md > "$dest/Setup.md"
         (cd "$dest"; zip -qX - "${files[@]}" > "../../$archive.zip")
         if [[ "$os" == linux ]]; then
-            COPYFILE_DISABLE=1 tar "${owner[@]}" -czf "dist/$archive.tar.gz" -C "$dest" "$file" Setup.md Linked.md Notices.txt LICENSE
+            COPYFILE_DISABLE=1 tar "${owner[@]}" -czf "dist/$archive.tar.gz" -C "$dest" "${files[@]}"
             if [[ "${1:-}" == --packages ]]; then
                 # nFPM expands version and arch variables, but treats src as a literal path.
-                sed "s|@BINARY@|$dest/$file|" Packaging/nfpm.yaml > "dist/portable/nfpm-$arch.yaml"
+                sed "s|@BINARY@|$dest/$file|;s|@GUIDES@|$dest|" Packaging/nfpm.yaml > "dist/portable/nfpm-$arch.yaml"
                 for format in deb rpm archlinux; do
                     GOARCH="$arch" nfpm package \
                         --config "dist/portable/nfpm-$arch.yaml" --packager "$format" --target dist/

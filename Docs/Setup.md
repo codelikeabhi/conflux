@@ -1,8 +1,10 @@
 # Set Up Conflux Switch
 
-Set up your desk from the Windows or Linux app. You can switch from the system tray, follow your devices, or use keyboard shortcuts without an open terminal. The 1.7 preview also includes the original command-line tools.
+Set up your desk from the Windows or Linux app. You can switch from the system tray, follow your devices, or use keyboard shortcuts without an open terminal. You can also use the command-line tools.
 
 [Install](#start-the-client) · [Graphical Setup](#graphical-setup) · [Tray Menu](#tray-menu) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Recovery](#automation-and-recovery)
+
+For the 1.8 source build, see [New Tools and Test Coverage](Preview18.md).
 
 ## Clipboard Sync
 
@@ -12,9 +14,9 @@ Copy on one computer and paste on the other. Pick **one host** on your trusted l
 
 ### Pair Two Computers
 
-1. Install the same 1.7 build on both computers. Open **Clipboard Sync** using the clipboard icon on Mac or the desktop app on Linux and Windows.
+1. Install the same build on both computers. Open **Clipboard Sync** using the clipboard icon on Mac or the desktop app on Linux and Windows.
 2. Choose **Automatic** on both computers to reconnect later, or **30 Minutes** on both for a temporary session without a saved pairing.
-3. Choose **Host** on the computer that can accept incoming connections. Choose **Join** on the other. Enter the host’s local address without a port.
+3. Choose **Host** on the computer that can accept incoming connections. Choose **Join** on the other. Select its address from Nearby Computers in 1.8 or enter the local address without a port.
 4. Compare **all six groups** on both screens. Cancel on any difference. Confirm on both computers, wait for **Syncing**, then copy a fresh line of text and paste on the other computer. Repeat in reverse.
 
 | Platform | Automatic Startup | Requirements |
@@ -156,6 +158,8 @@ Windows uses the [notification area](https://learn.microsoft.com/en-us/windows/w
 The separate `conflux-switch tray` command provides a manual tray menu for terminal users. Keep its console open and choose **Quit Tray** when finished. Close terminal listeners before starting the graphical app.
 
 ## Keyboard Shortcuts
+
+For optional keys to return just one screen in 1.8, see [Display Recovery](Diagnostics.md#return-with-a-keyboard-shortcut).
 
 After setup, choose **Keyboard Shortcuts**. Choose **Follow Devices + Keyboard Shortcuts** to enable both modes. If using the terminal menu, leave the console open and press Ctrl+C to stop. The keyboard must send keys to the computer running Conflux.
 

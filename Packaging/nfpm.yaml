@@ -32,10 +32,20 @@ contents:
     dst: /usr/bin/conflux-switch
     file_info:
       mode: 0755
-  - src: Docs/Setup.md
+  - src: "@GUIDES@/Setup.md"
     dst: /usr/share/doc/conflux-switch/Setup.md
   - src: Docs/Linked.md
     dst: /usr/share/doc/conflux-switch/Linked.md
+  - src: Docs/Diagnostics.md
+    dst: /usr/share/doc/conflux-switch/Diagnostics.md
+  - src: Docs/CompatibilityDatabase.md
+    dst: /usr/share/doc/conflux-switch/CompatibilityDatabase.md
+  - src: Docs/Transfers.md
+    dst: /usr/share/doc/conflux-switch/Transfers.md
+  - src: Docs/Updates.md
+    dst: /usr/share/doc/conflux-switch/Updates.md
+  - src: Docs/Preview18.md
+    dst: /usr/share/doc/conflux-switch/Preview18.md
   - src: Packaging/conflux-switch.desktop
     dst: /usr/share/applications/conflux-switch.desktop
   - src: Sources/ConfluxMenu/Assets/Conflux.png

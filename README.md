@@ -174,6 +174,8 @@ If Conflux saves you a trip to the monitor buttons, **star the project on GitHub
 
 ## Build From Source
 
+**Trying the next version?** The [1.8 development guide](Docs/Preview18.md) covers display recovery, nearby computers, sending a single copy or file, and the other new tools. The downloads and Homebrew instructions above still install 1.7.
+
 <details>
 <summary><strong>Mac, Linux &amp; Windows Build Commands</strong></summary>
 
@@ -188,6 +190,8 @@ open dist/Conflux.app
 ```
 
 For the optional encrypted loopback test, run `(cd Switch && go test -c -o ../.build/receiver-test .)` followed by `CONFLUX_TEST_GO="$PWD/.build/receiver-test" swift test`. Enable the read-only hardware test with `CONFLUX_HARDWARE=1` and the isolated window check with `CONFLUX_TEST_OWN_WINDOW=1`.
+
+Run the simulated Bluetooth slot tests with `(cd Switch && python3 -B -m unittest slots_test.py)`. To test discovery and file transfers on two isolated Linux hosts after a portable build, use `python3 Tests/NetworkTransfer.py dist/portable/linux-x64/conflux-switch LOCAL_IMAGE`. Choose a local Docker image with standard shell utilities and use `linux-arm64` for an ARM host.
 
 For the Stream Deck installer, see [plugin build instructions](Docs/StreamDeck.md).
 

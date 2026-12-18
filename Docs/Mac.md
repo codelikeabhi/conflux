@@ -4,6 +4,8 @@
 
 **Conflux 1.7 Preview** runs in the menu bar on Apple Silicon Macs with macOS 13 or later. You can switch a shared monitor manually, follow a pair of Bluetooth devices or follow a physical USB switch. Keep the Mac awake for automatic switching.
 
+For the 1.8 source build, see [New Tools and Test Coverage](Preview18.md). **Check Compatibility** is now **Compatibility**. Monitor setup and reset have moved to **Help → Monitor Help & Setup**.
+
 ## Mac Setup
 
 Install from [Homebrew](#homebrew-setup) or [download the Mac ZIP](../README.md#macos) and move **Conflux.app** to Applications. Keep the separate `conflux` executable if you want [automation](#command-line). The preview is ad hoc signed and unnotarized. If macOS blocks it, [build from source](../README.md#build-from-source).
