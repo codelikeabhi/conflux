@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Setup](#mac-setup) · [Keyboard & Mouse](#keyboard--mouse) · [Workspaces](#workspaces) · [Automation](#command-line) · [Troubleshooting](#troubleshooting)
 
-**Conflux 1.6 Preview** runs in the menu bar on Apple Silicon Macs with macOS 13 or later. You can switch a shared monitor manually, follow a pair of Bluetooth devices or follow a physical USB switch. Keep the Mac awake for automatic switching.
+**Conflux 1.7 Preview** runs in the menu bar on Apple Silicon Macs with macOS 13 or later. You can switch a shared monitor manually, follow a pair of Bluetooth devices or follow a physical USB switch. Keep the Mac awake for automatic switching.
 
 ## Mac Setup
 
@@ -25,12 +25,12 @@ For automatic startup, turn on **Help → Launch at Login** in the installed app
 
 Choose **This Mac** or **Other Computer** to change the picture on a single standard display. Use [Workspaces](#workspaces) for multiple displays. These controls leave your keyboard and mouse connected where they are. To have the picture follow the devices instead, choose one mode under **Devices**. Choose **Off** for manual control.
 
-### New in the Local 1.7 Build
+### New in 1.7
 
 - [Clipboard Sync](Setup.md#clipboard-sync) works with another Mac, Linux or Windows computer. Choose the clipboard icon beside **Refresh**. Choose **Automatic** or **30 Minutes**, then **Host on This Mac** or **Join a Host**. Compare every group before you confirm. Pause before copying secrets. The gear opens Sync Settings.
 - [Linked Mouse](Linked.md) can also receive pointer input on this Mac. Choose **Devices → Network → Options → Receive Mouse**.
 
-The locally built app uses an ad hoc signature by default. On the test Mac, macOS indexed the two actions but declined registration without an Apple Team ID. Native Shortcuts invocation remains unverified. If you have an Apple signing identity, build with `CONFLUX_SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" ./build.sh`, substituting the exact name from `security find-identity -v -p codesigning`.
+The preview uses an ad hoc signature. On the test Mac, macOS indexed the two actions but declined registration without an Apple Team ID. Native Shortcuts invocation remains unverified. If you have an Apple signing identity, build with `CONFLUX_SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" ./build.sh`, substituting the exact name from `security find-identity -v -p codesigning`.
 
 - In **Shortcuts**, search for **Conflux**. Start with **Check Display Compatibility** for a read-only report. Add **Switch Display** and choose **This Mac** before creating an **Other Computer** action. **Work**, **Personal** and **Mixed** require a verified multi-display workspace. Arrival Mode permits only the local destination. These actions change the picture only and require an unlocked Mac.
 - If the actions are missing or cannot run, use **Run Shell Script** with the full path to the companion executable. For a local build in `~/Conflux`, try `"$HOME/Conflux/dist/conflux" check` for the dedicated profile or append `standard` for other displays. For a return action, replace `check` with `usb-c` for the dedicated profile or `workspace local` for a saved standard setup. These commands run independently of the app’s window restoration.
@@ -110,7 +110,7 @@ Run `conflux --help` to check the installed tool. For ZIP installations, run `./
 The command prints each monitor’s reported input after a successful switch. Verify the pictures during setup. Use the [model-specific commands](#lg-34u640b) for the separate LG profile.
 
 <details>
-<summary><strong>Shell and Hotkey Alternatives for 1.6</strong></summary>
+<summary><strong>Shell and Hotkey Alternatives</strong></summary>
 
 Run `command -v conflux` in Terminal to find the installed path. Replace the path in this example if yours differs. Start with a return command and test it before creating an away action.
 

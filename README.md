@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="#installation"><strong>Get Conflux 1.6 Preview</strong></a> ·
+  <a href="#installation"><strong>Get Conflux 1.7 Preview</strong></a> ·
   <a href="#compatibility">Will It Work on My Desk?</a> ·
   <a href="#compare-apps">Compare Apps</a> ·
-  <a href="#coming-in-17">Coming in 1.7</a>
+  <a href="#new-in-17">New in 1.7</a>
 </p>
 
 Conflux is a free, open-source app for **macOS, Windows and Linux**. Switch your Bluetooth devices or press your USB switch. Conflux changes the input on each [compatible monitor](#compatibility) over the video cables you already use.
@@ -33,7 +33,7 @@ Your hardware moves the keyboard and mouse between computers. Conflux handles th
 | Bluetooth Follow | USB Switch Follow · Experimental |
 |:---|:---|
 | Use a multi-device keyboard and mouse, even from different brands. Change their Bluetooth slots one at a time. | Teach Conflux which devices move together. One press on your existing USB switch moves the devices and changes the picture. |
-| <img src="Docs/Previews/bluetooth.png" width="330" alt="Conflux on Mac with a Kreo keyboard and an Amkette mouse ready to switch"> | <img src="Docs/Previews/usbGroup.png" width="330" alt="Review a USB hub, receiver and camera before enabling USB Switch Follow"> |
+| <img src="Docs/Previews/bluetooth.png" width="330" alt="Conflux on Mac with a Kreo keyboard and an Amkette mouse ready to switch"> | <img src="Docs/Previews/usbGroup.png" width="330" alt="Review a keyboard, mouse and hub before enabling USB Switch Follow"> |
 
 - **Two monitors?** Switch both together or keep one computer on each screen with [Mixed](#two-monitors). Multi-monitor switching is experimental.
 - **Can’t install apps on your work laptop?** Run Conflux on your personal computer and keep it awake. If your monitors can [switch back](#compatibility), that’s the only installation you need. The computers can even be on separate networks.
@@ -61,9 +61,9 @@ USB Switch Follow and multi-monitor workspaces have automated tests with simulat
 
 ## Installation
 
-[**Download the 1.6 preview**](https://github.com/codelikeabhi/conflux/releases/tag/v1.6.0) · [macOS](#macos) · [Linux](#linux) · [Windows](#windows) · [Build From Source](#build-from-source)
+[**Download the 1.7 preview**](https://github.com/codelikeabhi/conflux/releases/tag/v1.7.0) · [macOS](#macos) · [Linux](#linux) · [Windows](#windows) · [Build From Source](#build-from-source)
 
-Start with the computer you can keep awake. Follow the 1.6 guide for [Mac](https://github.com/codelikeabhi/conflux/blob/v1.6.0/Docs/Mac.md) or [Windows and Linux](https://github.com/codelikeabhi/conflux/blob/v1.6.0/Docs/Setup.md).
+Start with the computer you can keep awake. Follow the guide for [Mac](Docs/Mac.md) or [Windows and Linux](Docs/Setup.md). [Verify downloads with SHA-256](https://github.com/codelikeabhi/conflux/releases/download/v1.7.0/Conflux-1.7.0-SHA256SUMS).
 
 ### macOS
 
@@ -74,39 +74,39 @@ brew tap codelikeabhi/conflux https://github.com/codelikeabhi/conflux.git
 brew install --cask codelikeabhi/conflux/conflux
 ```
 
-Or extract the [Mac ZIP](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/Conflux-1.6.0-macOS-arm64.zip) and move **Conflux.app** to Applications. Open Conflux and click its menu bar icon. The preview is ad hoc signed and unnotarized. If macOS blocks it, [build locally](#build-from-source). See [Homebrew Setup](Docs/Mac.md#homebrew-setup) for updates and removal.
+Or extract the [Mac ZIP](https://github.com/codelikeabhi/conflux/releases/download/v1.7.0/Conflux-1.7.0-macOS-arm64.zip) and move **Conflux.app** to Applications. Open Conflux and click its menu bar icon. The preview is ad hoc signed and unnotarized. If macOS blocks it, [build locally](#build-from-source). See [Homebrew Setup](Docs/Mac.md#homebrew-setup) for updates and removal.
 
 ### Linux
 
-Run `uname -m`. For **x86_64**, download the package for your distribution and run the corresponding command from your download folder. See [ARM64 and portable builds](https://github.com/codelikeabhi/conflux/blob/v1.6.0/Docs/Setup.md#linux) for other options.
+Run `uname -m`. For **x86_64**, download the package for your distribution and run the corresponding command from your download folder. See [ARM64 and portable builds](Docs/Setup.md#linux) for other options.
 
 | Distribution | Install |
 |---|---|
-| [Debian / Ubuntu](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/conflux-switch_1.6.0-1_amd64.deb) | `sudo apt install ./conflux-switch_1.6.0-1_amd64.deb` |
-| [Fedora](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/conflux-switch-1.6.0-1.x86_64.rpm) | `sudo dnf install ./conflux-switch-1.6.0-1.x86_64.rpm` |
-| [Arch Linux](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/conflux-switch-1.6.0-1-x86_64.pkg.tar.zst) | `sudo pacman -U ./conflux-switch-1.6.0-1-x86_64.pkg.tar.zst` |
+| [Debian / Ubuntu](https://github.com/codelikeabhi/conflux/releases/download/v1.7.0/conflux-switch_1.7.0-1_amd64.deb) | `sudo apt install ./conflux-switch_1.7.0-1_amd64.deb` |
+| [Fedora](https://github.com/codelikeabhi/conflux/releases/download/v1.7.0/conflux-switch-1.7.0-1.x86_64.rpm) | `sudo dnf install ./conflux-switch-1.7.0-1.x86_64.rpm` |
+| [Arch Linux](https://github.com/codelikeabhi/conflux/releases/download/v1.7.0/conflux-switch-1.7.0-1-x86_64.pkg.tar.zst) | `sudo pacman -U ./conflux-switch-1.7.0-1-x86_64.pkg.tar.zst` |
 
-Open **Conflux Switch** from your application menu or run `conflux-switch` as your regular user. The preview packages are unsigned.
+Open **Conflux Switch** from your application menu or run `conflux-switch desktop` as your regular user. The preview packages are unsigned.
 
 ### Windows
 
-On **Windows 10 or 11**, extract the [x64 ZIP](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/Conflux-1.6.0-windows-x64.zip) or [ARM64 ZIP](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/Conflux-1.6.0-windows-arm64.zip) and open **conflux-switch.exe**. Bluetooth discovery uses built-in Windows PowerShell.
+On **Windows 10 or 11**, extract the [x64 ZIP](https://github.com/codelikeabhi/conflux/releases/download/v1.7.0/Conflux-1.7.0-windows-x64.zip) or [ARM64 ZIP](https://github.com/codelikeabhi/conflux/releases/download/v1.7.0/Conflux-1.7.0-windows-arm64.zip) and open **Conflux.exe**. Keep **conflux-switch.exe** for terminal commands. Bluetooth discovery uses built-in Windows PowerShell.
 
-On Windows and Linux, start with the terminal menu. After setup choose **Show Tray Menu** for manual switching. Keep the console open. Linux requires a [compatible tray host](Docs/Setup.md#tray-menu).
+On Windows and Linux, use [Graphical Setup](Docs/Setup.md#graphical-setup), then choose **Minimize to Tray** to keep the controls available. Linux requires a [compatible tray host](Docs/Setup.md#tray-menu).
 
 ## Your First Switch
 
 > [!IMPORTANT]
 > Wake both computers and leave the keyboard and mouse connected to the computer running Conflux. If the picture doesn’t return, use the monitor’s **Input** menu to select the original port.
 
-1. **Start full screen.** On Mac, open **Help → Check Compatibility**. In the Windows or Linux console, choose **Check Compatibility (Read Only)** and then select device, USB switch or monitor-only setup.
+1. **Start full screen.** On Mac, open **Help → Check Compatibility**. On Windows or Linux, choose **Compatibility Report**, then select Bluetooth, USB switch or monitor-only setup.
 2. **Choose the other input.** Match the cable to the port on your monitor. USB-C may appear as DisplayPort.
-3. **Watch the round trip.** Choose **Test Both Inputs** in standard Mac setup or type `TEST` in the console. Save only if you see the second computer and then the original picture.
+3. **Watch the round trip.** Choose **Test Both Inputs** in standard Mac setup or **Run Test** on Windows and Linux. Save only if you see the second computer and then the original picture.
 
 ### Keyboard & Mouse
 
-- **Bluetooth** · Pair both devices to each computer using separate slots. On Mac choose **Devices → Bluetooth**. On Windows or Linux choose **Follow Devices** after setup. Switch the keyboard first, wait about three seconds on Mac or five seconds on Windows and Linux, then switch the mouse. Switch both back to return.
-- **USB** · Eject storage on the switch first. Choose **Devices → USB → Learn Switch** on Mac or **Set Up USB Switch** in the console. Press the switch, wait eight seconds and press again. Confirm the group before enabling Follow.
+- **Bluetooth** · Pair both devices to each computer using separate slots. On Mac choose **Devices → Bluetooth**. On Windows or Linux choose **Background Controls → Follow Devices** after setup. Switch the keyboard first, wait about three seconds on Mac or five seconds on Windows and Linux, then switch the mouse. Switch both back to return.
+- **USB** · Eject storage on the switch first. Choose **Devices → USB → Learn Switch** on Mac or **Set Up USB Switch** on Windows and Linux. Press the switch, wait eight seconds and press again. Confirm the group before enabling Follow.
 
 Conflux sees connections and disconnections. It cannot select Bluetooth slots or tell which computer a device joined. Sleeping peripherals or an unplugged USB hub can resemble a switch.
 
@@ -130,9 +130,7 @@ Test each monitor separately before switching them together. Each needs a distin
 
 Choose **Work** or **Personal** on Mac to put the same computer on both displays. Choose **Mixed** to keep one screen on each computer. For a verified two-screen setup, try `conflux workspace mixed` on Mac, `conflux-switch mixed` on Linux or `.\conflux-switch.exe mixed` on Windows. [Mac Commands](Docs/Mac.md#command-line) · [Windows & Linux Commands](Docs/Setup.md#automation-and-recovery)
 
-## Coming in 1.7
-
-**In development.** GitHub downloads and Homebrew still install the 1.6 preview.
+## New in 1.7
 
 Clipboard Sync and Linked Mouse need Conflux on **both computers** and a trusted local network. You approve each feature separately.
 
@@ -140,8 +138,8 @@ Clipboard Sync and Linked Mouse need Conflux on **both computers** and a trusted
 |---|---|
 | [Clipboard Sync](Docs/Setup.md#clipboard-sync) | Copy on one computer and paste on the other. Choose which computer hosts. Pair once or share text for 30 minutes. Pause before copying secrets. |
 | [Linked Mouse](Docs/Linked.md) | Switch only your keyboard. Share the mouse for one trip with your permission. |
-| [Apple Shortcuts](Docs/Mac.md#new-in-the-local-17-build) | Switch a display or check compatibility. Ad hoc builds may require the **Run Shell Script** fallback. |
-| [Stream Deck](Docs/StreamDeck.md) | Assign a display or workspace to a key on Mac or Windows. |
+| [Apple Shortcuts](Docs/Mac.md#new-in-17) | Switch a display or check compatibility. Ad hoc builds may require the **Run Shell Script** fallback. |
+| [Stream Deck](Docs/StreamDeck.md) | [Download the plugin](https://github.com/codelikeabhi/conflux/releases/download/v1.7.0/Conflux-1.7.0.streamDeckPlugin) and assign a display or workspace to a key on Mac or Windows. |
 | [Desktop Setup](Docs/Setup.md#graphical-setup) | Open **Conflux.exe** on Windows or **Conflux Switch** on Linux. Minimize to the tray without keeping a console open. |
 | [Restore Windows](Docs/Setup.md#restore-windows) | Restore eligible windows on [Mac](Docs/WindowsOnMac.md), Windows or Linux X11 when you return. |
 
@@ -153,7 +151,7 @@ Choose Conflux if your keyboard and mouse already switch computers and you want 
 
 | App | Main Workflow | Platforms | Price |
 |---|---|---|---|
-| **Conflux 1.6 Preview** | Guided Bluetooth or USB switching, input tests and workspaces | macOS, Windows, Linux | Free |
+| **Conflux 1.7 Preview** | Guided Bluetooth or USB switching, input tests and workspaces | macOS, Windows, Linux | Free |
 | [display-switch](https://github.com/haimgel/display-switch) | USB device rules switch multiple monitor inputs | macOS, Windows, Linux | Free |
 | [SimpleKVM](https://github.com/fiddyschmitt/SimpleKVM) | USB-triggered switching across monitors | macOS, Windows, Linux | Free |
 | [Mac Screen Switcher](https://github.com/freeyy/mac-screen-switcher) | A Bluetooth device reconnects and brings the Mac back | macOS | Source build |
