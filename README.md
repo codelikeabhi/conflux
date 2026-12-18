@@ -5,8 +5,9 @@
 <h1 align="center"><a name="conflux"></a>Conflux</h1>
 
 <p align="center">
-  <strong>Switch your Keyboard and Mouse. Your Screen follows.</strong><br>
-  Free, open-source monitor input switching for macOS, Windows and Linux.
+  <strong>One Desk. Any Computer.</strong><br>
+  Switch your Keyboard and Mouse. Your Screens follow.<br>
+  Keep your existing hardware. Skip the expensive KVM.
 </p>
 
 <p align="center">
@@ -16,9 +17,7 @@
   <a href="#coming-in-17">Coming in 1.7</a>
 </p>
 
-Your keyboard and mouse are on the work laptop. Your monitor is still showing your personal computer. **Conflux takes care of that last step.** It changes the monitor input when you press your USB switch or move both Bluetooth devices.
-
-**Can’t install apps on your work laptop?** Install Conflux on your personal computer and keep it awake. If your monitor can [switch back](#compatibility), that’s the only installation you need. Both Follow modes work over the video cable, even on separate networks.
+Conflux is a free, open-source app for **macOS, Windows and Linux**. Switch your Bluetooth devices or press your USB switch. Conflux changes the input on each [compatible monitor](#compatibility) over the video cables you already use.
 
 https://github.com/user-attachments/assets/2a42da42-62e8-4eac-a191-f11f7e0cc135
 
@@ -29,14 +28,17 @@ https://github.com/user-attachments/assets/2a42da42-62e8-4eac-a191-f11f7e0cc135
 
 ## Choose Your Setup
 
+Your hardware moves the keyboard and mouse between computers. Conflux handles the screens.
+
 | Bluetooth Follow | USB Switch Follow · Experimental |
 |:---|:---|
 | Use a multi-device keyboard and mouse, even from different brands. Change their Bluetooth slots one at a time. | Teach Conflux which devices move together. One press on your existing USB switch moves the devices and changes the picture. |
 | <img src="Docs/Previews/bluetooth.png" width="330" alt="Conflux on Mac with a Kreo keyboard and an Amkette mouse ready to switch"> | <img src="Docs/Previews/usbGroup.png" width="330" alt="Review a USB hub, receiver and camera before enabling USB Switch Follow"> |
 
-- **Only switching the picture?** Use a [keyboard shortcut](#keyboard-shortcuts), the menu bar, the system tray or a command.
-- **Two monitors?** Switch both together or keep one computer on each screen with [Mixed](#two-monitors).
+- **Two monitors?** Switch both together or keep one computer on each screen with [Mixed](#two-monitors). Multi-monitor switching is experimental.
+- **Can’t install apps on your work laptop?** Run Conflux on your personal computer and keep it awake. If your monitors can [switch back](#compatibility), that’s the only installation you need. The computers can even be on separate networks.
 - **Three or more computers?** Use [Arrival Mode](Docs/Mac.md#arrival-mode) on each computer. Each one selects its own input when your devices connect.
+- **Only switching the picture?** Use a [keyboard shortcut](#keyboard-shortcuts), the menu bar, the system tray or a command.
 
 ## Compatibility
 
