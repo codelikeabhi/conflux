@@ -105,9 +105,38 @@ final class SharingTests: XCTestCase {
                     completion: .idempotent)
                 wait(for: [connected], timeout: 4)
                 XCTAssertFalse(server.sending)
+                // Attempts before Enter and after Leave must produce no bytes.
+                server.mouseButton(2, down: true)
                 server.enter()
                 XCTAssertTrue(server.sending)
+                server.move(dx: 1, dy: -1)
+                server.key(code: 0, symbol: 97, mask: 0, down: true)
+                server.mouseButton(1, down: true)
                 server.leave()
+                XCTAssertFalse(server.sending)
+                server.mouseButton(2, down: true)
+                server.enter()
+                let packets: [Data] = [
+                    Wire.packet("QINF"), Wire.packet("CIAK"), Wire.packet("CROP"),
+                    Wire.packet("DSOP", [0, 0, 0, 2, 67, 76, 80, 83, 0, 0, 0, 0]),
+                    Wire.packet("CINN", [6, 184, 2, 208, 0, 0, 0, 1, 0, 0]),
+                    Wire.packet("DMMV", [6, 185, 2, 207]),
+                    Wire.packet("DKDN", [0, 97, 0, 0, 0, 1]), Wire.packet("DMDN", [1]),
+                    Wire.packet("DKUP", [0, 97, 0, 0, 0, 1]), Wire.packet("DMUP", [1]), Wire.packet("COUT"),
+                    Wire.packet("CINN", [6, 185, 2, 207, 0, 0, 0, 2, 0, 0]),
+                ]
+                let expected = packets.reduce(Data(), +)
+                let received = expectation(description: "synthetic input within session only")
+                client.receive(minimumIncompleteLength: expected.count, maximumLength: expected.count) {
+                    data, _, _, _ in
+                    XCTAssertEqual(data, expected)
+                    received.fulfill()
+                }
+                wait(for: [received], timeout: 4)
+                let disconnected = expectation(description: "drop input when receiver disconnects")
+                server.onChange = { if $0 == .waiting { disconnected.fulfill() } }
+                client.cancel()
+                wait(for: [disconnected], timeout: 4)
                 XCTAssertFalse(server.sending)
             }
         }

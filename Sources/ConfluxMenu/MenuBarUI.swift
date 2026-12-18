@@ -1,3 +1,4 @@
+import Combine
 import ConfluxKit
 import OSLog
 import SwiftUI
@@ -9,7 +10,8 @@ struct ConfluxMenu: App {
         MenuBarExtra {
             MenuBarUI(model: model, keys: model.keys)
         } label: {
-            Label("Conflux", systemImage: model.error == nil ? "display.2" : "exclamationmark.triangle")
+            Label("Conflux", systemImage: model.devices.window != nil ? "keyboard.fill" :
+                model.error == nil ? "display.2" : "exclamationmark.triangle")
                 .onAppear { model.start() }
         }
         .menuBarExtraStyle(.window)
@@ -30,6 +32,9 @@ final class MenuModel: ObservableObject {
     private var clearFeedback: DispatchWorkItem?
     @Published var error: String?
     let keys = KeyboardShortcutManager()
+    let devices = DeviceManager()
+    private var deviceChanges: AnyCancellable?
+    private var queuedSource: InputSourceManager?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var sleeping = false
     private var pending: DispatchWorkItem?
@@ -38,16 +43,49 @@ final class MenuModel: ObservableObject {
     private let log = Logger(subsystem: "local.conflux.monitor", category: "Menu")
 
     init() {
-        keys.invoke = { [weak self] action in self?.run(action) }
+        keys.invoke = { [weak self] action in self?.invoke(action) }
+        deviceChanges = devices.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        devices.activeMode = { [weak self] in self?.snapshot?.mode }
+        devices.resetQueue = { [weak self] in self?.queuedSource = nil }
+        devices.request = { [weak self] source in
+            guard let self, !self.sleeping else { return }
+            if self.busy { self.queuedSource = source }
+            else { self.run(.input(source)) }
+        }
+    }
+
+    func invoke(_ action: Action) {
+        if devices.window != nil {
+            if action == .input(.usbC) { devices.stopSending() }
+        } else if action == .input(.hdmi1), devices.listening {
+            guard !busy, devices.status == .connected, snapshot?.mode != nil else {
+                pane = .devices
+                return
+            }
+            devices.begin()
+        } else if busy, action == .input(.usbC) {
+            queuedSource = .usbC
+        } else {
+            run(action)
+        }
     }
 
     func start() {
         guard observers.isEmpty else { return }
+        devices.restart()
         let ws = NSWorkspace.shared.notificationCenter
         func observe(_ center: NotificationCenter, _ name: Notification.Name, sleep: Bool) {
             let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 guard let self else { return }
-                if name != NSApplication.didChangeScreenParametersNotification { self.sleeping = sleep }
+                if name != NSApplication.didChangeScreenParametersNotification, self.sleeping != sleep {
+                    self.sleeping = sleep
+                    if sleep {
+                        self.queuedSource = nil
+                        self.devices.sleep()
+                    } else {
+                        self.devices.restart()
+                    }
+                }
                 self.pending?.cancel()
                 if self.sleeping {
                     self.snapshot = nil
@@ -64,7 +102,16 @@ final class MenuModel: ObservableObject {
         observe(ws, NSWorkspace.screensDidSleepNotification, sleep: true)
         observe(ws, NSWorkspace.didWakeNotification, sleep: false)
         observe(ws, NSWorkspace.screensDidWakeNotification, sleep: false)
+        observe(ws, NSWorkspace.sessionDidResignActiveNotification, sleep: true)
+        observe(ws, NSWorkspace.sessionDidBecomeActiveNotification, sleep: false)
         observe(.default, NSApplication.didChangeScreenParametersNotification, sleep: false)
+        let center = NotificationCenter.default
+        for event in [NSApplication.didResignActiveNotification, NSApplication.willTerminateNotification] {
+            let token = center.addObserver(forName: event, object: nil, queue: .main) { [weak self] _ in
+                self?.devices.stopSending()
+            }
+            observers.append((center, token))
+        }
         log.info("Started with \(self.keys.selected.count) shortcut preferences")
         run()
     }
@@ -113,6 +160,15 @@ final class MenuModel: ObservableObject {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: clear)
                     }
                 } catch { self.error = error.localizedDescription }
+                if action == .input(.hdmi1) {
+                    self.devices.displayReady(success: self.error == nil && self.snapshot?.mode == .single)
+                }
+                if let source = self.queuedSource {
+                    self.queuedSource = nil
+                    if self.snapshot?.mode == .single || source == .usbC {
+                        self.run(.input(source))
+                    }
+                }
             }
         }
     }
@@ -122,7 +178,7 @@ struct MenuBarUI: View {
     @ObservedObject var model: MenuModel
     @ObservedObject var keys: KeyboardShortcutManager
     @Environment(\.colorScheme) private var scheme
-    enum Pane { case shortcuts, help }
+    enum Pane { case shortcuts, devices, help }
     private var pane: Pane? { model.pane }
 
     private var detailColor: Color {
@@ -134,6 +190,9 @@ struct MenuBarUI: View {
             return model.busy ? "Connecting…" : "Display unavailable"
         }
         if let operation = model.operation { return operation }
+        if model.devices.listening {
+            return model.devices.status == .connected ? "Linux receiver connected" : "Waiting for Linux receiver"
+        }
         if keys.warning != nil { return "Check keyboard shortcuts" }
         if !snapshot.healthy { return "Incomplete DDC response" }
         return model.feedback ?? "DDC connected  ·  34U640B"
@@ -148,6 +207,11 @@ struct MenuBarUI: View {
             ZStack {
                 switch pane {
                 case .shortcuts: shortcutList
+                case .devices:
+                    VStack(alignment: .leading, spacing: 10) {
+                        paneHeader("Keyboard & mouse")
+                        DevicesPane(devices: model.devices, busy: model.busy, mode: mode)
+                    }
                 case .help: help
                 case nil:
                     if let problem = model.error {
@@ -259,7 +323,8 @@ struct MenuBarUI: View {
             }
             HStack(spacing: 10) {
                 input(.usbC, device: "MacBook", icon: "laptopcomputer")
-                input(.hdmi1, device: "Linux", icon: "desktopcomputer")
+                input(.hdmi1, device: model.devices.listening ? "Linux + input" : "Linux", icon: "desktopcomputer")
+                    .disabled(model.devices.listening && model.devices.status != .connected)
             }
             .disabled(mode != .single)
             .opacity(mode == .single ? 1 : 0.48)
@@ -268,7 +333,7 @@ struct MenuBarUI: View {
 
     private func input(_ source: InputSourceManager, device: String, icon: String) -> some View {
         Button {
-            model.run(.input(source))
+            model.invoke(.input(source))
         } label: {
             HStack(spacing: 11) {
                 Image(systemName: icon).font(.system(size: 19)).frame(width: 26)
@@ -397,6 +462,7 @@ struct MenuBarUI: View {
     private var footer: some View {
         HStack(spacing: 4) {
             footerButton("Shortcuts", icon: "keyboard", target: .shortcuts)
+            footerButton("Devices", icon: "computermouse", target: .devices)
             footerButton("Help", icon: "questionmark.circle", target: .help)
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }
@@ -420,7 +486,7 @@ struct MenuBarUI: View {
 }
 
 // The system menu button style can compress multiline labels to a single line.
-private struct PanelButton: ButtonStyle {
+struct PanelButton: ButtonStyle {
     var selected = false
     var tile = false
     var padded = false
