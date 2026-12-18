@@ -31,7 +31,7 @@ With **Bluetooth Follow**, one computer can handle both directions. The other co
 | **Manual Switching** | Pick an input from the Mac menu bar, use a shortcut or run a command. The keyboard and mouse keep their current connections. |
 | **Network Sharing** | Keep the devices paired to the Mac and send input to a Linux receiver. This experimental option requires the [Mac LG profile and Deskflow](Docs/Mac.md#network-sharing-with-linux). |
 
-**What you need** · A monitor that accepts input changes over DDC/CI. For Bluetooth Follow, use a keyboard and mouse with separate pairing slots for each computer. Conflux watches the two connections locally. You press the device buttons to change slots.
+**What You Need** · A monitor that accepts input changes over DDC/CI. For Bluetooth Follow, use a keyboard and mouse with separate pairing slots for each computer. Conflux watches the two connections locally. You press the device buttons to change slots.
 
 ## Compare Apps
 
@@ -76,7 +76,7 @@ On Windows 10 or 11, extract the **Windows x64 or ARM64 ZIP** and open **conflux
 
 ## Your First Switch
 
-Connect both computers and wake them. Start with one input full screen. Pair each device to a spare slot on the second computer and check that both work there. Return both to the computer running Conflux.
+Connect both computers and wake them. Start with one input full screen. For Bluetooth Follow, pair each device to a spare slot on the second computer and check that both work there. Return both to the computer running Conflux.
 
 > [!IMPORTANT]
 > Keep the monitor’s Input menu within reach for setup. Some docks and displays stop carrying commands when another input is visible. If the picture stays on the other computer, select the original input on the monitor.
@@ -85,7 +85,7 @@ Connect both computers and wake them. Start with one input full screen. Pair eac
 
 - **LG 34U640B** · Use the Mac app over USB-C with the other computer on HDMI 1. Look for **DDC Connected** and select **Single**. The second computer needs no Conflux installation.
 - **Other Monitors on Mac** · Open **Help → Set Up Another Monitor**, choose **Other Input** and click **Test Both Inputs**. Choose **Save Inputs** only if you saw both pictures and the Mac returned.
-- **Linux & Windows** · Choose **Check Compatibility**, then **Set Up Devices and Monitor**. Select both devices and the inputs. Type `TEST` to try the switch and `YES` only after seeing both pictures.
+- **Linux & Windows** · Choose **Check Compatibility**, then **Set Up Devices and Monitor** for Bluetooth Follow or **Set Up Monitor Only** for manual control. Type `TEST` to try the switch and `YES` only after seeing both pictures.
 
 ### Keyboard & Mouse
 
@@ -101,14 +101,15 @@ Conflux sees a disconnect, but cannot tell which computer a device joined. Sleep
 
 ### Keyboard Shortcuts
 
-On Mac, open **Shortcuts** to change the final key or turn a shortcut off. Each default uses Control, Option and Command.
+| Platform | This Computer | Other Computer | Where to Enable |
+|---|---|---|---|
+| **macOS** | ⌃⌥⌘1 | ⌃⌥⌘2 | **Shortcuts** in the menu bar |
+| **Windows** | Ctrl + Alt + Shift + 1 | Ctrl + Alt + Shift + 2 | **Keyboard Shortcuts** in the console |
+| **Linux** | Ctrl + Super + 1 | Ctrl + Super + 2 | **Keyboard Shortcuts** and the desktop approval dialog |
 
-| Shortcut | Action |
-|---|---|
-| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>1</kbd> | Return to this Mac |
-| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>2</kbd> | Switch to the second input in Two Computers mode |
-| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>P</kbd> | Toggle 50/50 Picture by Picture on the LG |
-| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>I</kbd> | Close Picture in Picture on the LG |
+Use the keyboard on the computer running Conflux. **Arrival Mode** enables only the local shortcut. Linux shows the keys your desktop approved. See [custom bindings and fallback options](Docs/Setup.md#keyboard-shortcuts).
+
+On Mac, ⌃⌥⌘ means Control, Option and Command. Change the final key or choose **Off** in **Shortcuts**. The LG profile adds **⌃⌥⌘P** for the equal split and **⌃⌥⌘I** to close Picture in Picture.
 
 For terminal access, start with `conflux-switch scan` on Linux, `.\conflux-switch.exe scan` on Windows or `./conflux status` for the Mac LG profile. These commands leave the picture unchanged.
 
@@ -118,7 +119,7 @@ For terminal access, start with `conflux-switch scan` on Linux, `.\conflux-switc
 |---|---|
 | **Mac · LG 34U640B** | USB-C ↔ HDMI 1, Bluetooth Follow, brightness, contrast, equal split and closing PIP on real hardware. Start PIP from the LG menu. |
 | **Mac · Standard DDC/CI** | Tested with simulated monitor responses. |
-| **Linux · x64 and ARM64** | Packaged clients launched in a container. Bluetooth and DDC tests used simulated hardware. |
+| **Linux · x64 and ARM64** | Packaged clients launched in a container. Bluetooth, DDC and desktop shortcut tests used simulated devices and a mock portal. |
 | **Windows · x64 and ARM64** | Cross-compiled. Physical testing is pending. |
 
 The standard profile requires an advertised input list and reliable [DDC/CI input readings](https://www.ddcutil.com/command_capabilities/) on VCP `0x60`. The LG 34U640B returned identical readings with both pictures visible. Its Mac profile shows **Last Request** after a successful command. [See the LG readings](Docs/Mac.md#switch-computers).

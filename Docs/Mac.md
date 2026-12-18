@@ -13,11 +13,13 @@ The screenshots show the Reduce Transparency layout. The system provides the gla
 ### Standard DDC/CI Monitors
 
 1. Run the 1.5 preview with one external monitor connected. Enable DDC/CI on the monitor and show this Mac full screen.
-2. Click **Set Up Another Monitor** in the connection panel or under **Help**. Select a second connected input. For three or more computers choose **Arrival Mode (3+ Computers)**.
+2. Click **Set Up Another Monitor** in the connection panel or under **Help**. USB-C can appear as DisplayPort. Select a second connected input. For three or more computers choose **Arrival Mode (3+ Computers)**.
 3. Click **Test Both Inputs**. Conflux requests the second source, checks the reading, then requests the original input. If the monitor stops responding, select the Mac input with its physical controls.
-4. Reopen Conflux and choose **Save Inputs** only if both pictures appeared. Open **Devices → Bluetooth** and check the keyboard and mouse selectors. Use **Help** to reset the setup or return to the LG profile.
+4. Return to the menu and choose **Save Inputs** only if both pictures appeared. This makes **Shortcuts** and **Devices** available. Open **Devices → Bluetooth** and check the keyboard and mouse selectors. Use **Help** to reset the setup or return to the LG profile.
 
-![Standard monitor setup with a second input picker and arrival mode](Previews/standard.png)
+| Choose an Input | Review the Test |
+|:---:|:---:|
+| ![Monitor Setup with the current DisplayPort input and a second input picker](Previews/standard.png) | ![HDMI 1 selected with recovery advice and Test Both Inputs enabled](Previews/selected.png) |
 
 ### LG 34U640B
 
@@ -111,7 +113,7 @@ In the standard profile, the two input shortcuts target this Mac and the verifie
 | ⌃⌥⌘P | Toggle Single and 50/50 PBP |
 | ⌃⌥⌘I | Close PIP |
 
-Click **Shortcuts** to change the final key or select **Off**. The modifiers are Control, Option and Command. Choose **Help** and expand **Linux Resolution** or **Return to This Mac**. Click the active button again or choose **Done** to return.
+Click **Shortcuts** to change the final key or select **Off**. The modifiers are Control, Option and Command. Choose **Help** and expand **Linux Resolution** or **Return to This Mac**. Click the active button again or choose **Done** to return. **Quit** or ⌘Q exits Conflux and releases its shortcuts.
 
 | Configure Shortcuts | Monitor Help |
 |:---:|:---:|
