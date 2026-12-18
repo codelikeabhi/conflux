@@ -11,7 +11,7 @@ struct LaunchAtLoginToggle: View {
             Spacer()
             if Bundle.main.bundleURL.pathExtension != "app" {
                 Text("Requires Conflux.app").foregroundStyle(.secondary)
-            } else if failed || status == .requiresApproval || status == .notFound {
+            } else if failed || status == .requiresApproval {
                 Button(failed ? "Check Login Items" : "Open Login Items") {
                     SMAppService.openSystemSettingsLoginItems()
                 }

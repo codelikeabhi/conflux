@@ -142,9 +142,24 @@ final class MenuModel: ObservableObject {
     func start() {
         guard observers.isEmpty else { return }
         if CommandLine.arguments.contains("--enable-login"),
-            Bundle.main.bundleURL.pathExtension == "app", SMAppService.mainApp.status == .notRegistered {
-            do { try SMAppService.mainApp.register() }
-            catch { Logger().error("Could not enable Launch at Login. Check Login Items.") }
+            Bundle.main.bundleURL.pathExtension == "app" {
+            let login = SMAppService.mainApp
+            if login.status == .notRegistered || login.status == .notFound {
+                do { try login.register() }
+                catch {
+                    let failure = error as NSError
+                    FileHandle.standardError.write(Data("Conflux login error \(failure.domain) \(failure.code): \(failure.localizedDescription)\n".utf8))
+                }
+            }
+            let result: String
+            switch login.status {
+            case .enabled: result = "enabled"
+            case .requiresApproval: result = "approval required"
+            case .notFound: result = "app unavailable"
+            case .notRegistered: result = "not registered"
+            @unknown default: result = "check Login Items"
+            }
+            FileHandle.standardOutput.write(Data("Conflux Launch at Login: \(result)\n".utf8))
         }
         keys.configure(availableShortcuts)
         devices.restart()
