@@ -1,156 +1,149 @@
 <p align="center">
-  <img src="Sources/ConfluxMenu/Assets/Conflux.png" width="88" height="88" alt="Conflux logo">
+  <img src="Docs/Previews/mark.png" width="88" height="88" alt="Conflux logo">
 </p>
 
 <h1 align="center"><a name="conflux"></a>Conflux</h1>
 
 <p align="center">
-  <strong>Switch your Keyboard and Mouse. Your Screen follows.</strong><br>
-  One monitor, two computers, and no more reaching for the joystick.
+  <strong>One Desk. Any Computer.</strong><br>
+  Switch your Keyboard and Mouse. Your Screen follows.
 </p>
 
 <p align="center">
-  <a href="#installation"><strong>Get Started</strong></a> ·
+  <a href="#installation"><strong>Get Conflux</strong></a> ·
+  <a href="Docs/Compatibility.md">Check Compatibility</a> ·
   <a href="#compare-apps">Compare Apps</a> ·
-  <a href="Docs/Mac.md">Mac Guide</a> ·
-  <a href="Docs/Setup.md">Linux &amp; Windows Guide</a> ·
   <a href="#help-improve-conflux">Contribute</a>
 </p>
 
-![A Mac on USB-C and a second laptop on HDMI share an ultrawide monitor, keyboard and mouse](Docs/Previews/desk.svg)
+[![Watch One Desk, a 30-second animated introduction to Conflux](Docs/Previews/film.jpg)](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/Conflux-One-Desk.mp4)
 
-Leave your editor open on the Mac. Switch your Keyboard and Mouse to the Linux laptop to check a build. The monitor moves to HDMI. Switch both devices back and your editor fills the screen again.
+<p align="center">
+  <a href="https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/Conflux-One-Desk.mp4">▶ Watch One Desk · 30 seconds</a>
+</p>
 
-With **Bluetooth Follow**, one computer can handle both directions. The other computer can run any OS. Your keystrokes stay on the Bluetooth connection you chose. No network or second app is needed for this setup.
+Go from your work laptop to your personal computer without reaching for the monitor buttons. Conflux follows your Bluetooth devices or USB switch and selects the matching video input. Keep the keyboard, mouse and video cables you already use.
+
+**One installation can cover both computers.** Run Conflux on the computer you control and keep it awake. If the monitor accepts commands while showing the other input, your second computer can run any OS with nothing installed. Both Follow modes work locally without sending keystrokes over the network.
 
 ## Choose Your Setup
 
-| At Your Desk | How It Works |
+| At Your Desk | How to Switch |
 |---|---|
-| **Two Computers** | Run Conflux on one computer that stays awake. It requests the other input when both devices leave and the original input when both return. |
-| **Three or More Computers** | Enable **Arrival Mode** on each computer. Each selects its own input when both devices arrive. Use the standard monitor profile on every computer. |
-| **Manual Switching** | Pick an input from the Mac menu bar, use a shortcut or run a command. The keyboard and mouse keep their current connections. |
-| **Network Sharing** | Keep the devices paired to the Mac and send input to a Linux receiver. This experimental option requires the [Mac LG profile and Deskflow](Docs/Mac.md#network-sharing-with-linux). |
+| **Bluetooth Follow** | Choose a multi-device keyboard and mouse, even from different brands. Change their Bluetooth slots one at a time. Conflux follows when both move. |
+| **USB Switch Follow** | Teach Conflux which devices move together. Press the physical USB switch to move your peripherals and let Conflux switch the picture. |
+| **Keyboard Shortcuts** | Change just the picture from a shortcut, the Mac menu bar, the Windows or Linux tray, or a command. |
+| **Workspaces** | Show work on both monitors, put your personal computer on both, or keep one screen on each computer with **Mixed**. |
+| **Arrival Mode** | For three or more computers, run Conflux on each. Each computer selects its own input when your devices arrive. |
 
-**What You Need** · A monitor that accepts input changes over DDC/CI. For Bluetooth Follow, use a keyboard and mouse with separate pairing slots for each computer. Conflux watches the two connections locally. You press the device buttons to change slots.
-
-## Compare Apps
-
-Choose by what you want to happen when you move between computers.
-
-| App | What Starts the Switch | What Changes | Platforms | Price |
-|---|---|---|---|---|
-| **Conflux 1.5 Preview** | Both Bluetooth devices move | The monitor follows in either direction | macOS, Linux, Windows | No charge |
-| [Mac Screen Switcher](https://github.com/freeyy/mac-screen-switcher) | One selected Bluetooth device reconnects | The monitor returns to that Mac | macOS | Source build |
-| [Lunar](https://lunar.fyi/shortcuts) | Hotkey or Apple Shortcut | Monitor inputs and display settings | macOS | [Free tier · Pro $23](https://lunar.fyi/) |
-| [DisplayBuddy](https://displaybuddy.app/press) | App controls or hotkeys | Monitor inputs, brightness and presets | macOS, Windows | [Personal $24.99 for one Mac](https://displaybuddy.app/pricing) |
-| [Deskflow](https://github.com/deskflow/deskflow) | Move the pointer between screens | Keyboard and mouse control over the network | macOS, Linux, Windows | Free |
-| [Synergy 3 Lite](https://symless.com/synergy/purchase?sku=S3P) | Move between connected computers | Keyboard, mouse and clipboard over the network | macOS, Linux, Windows | [$49 for up to three computers](https://symless.com/synergy/purchase?sku=S3P) |
-
-Listed US dollar prices checked December 18, 2026. Paid examples are one-time personal purchases. Each row describes one workflow. Monitor switching depends on the display and cable.
+| Bluetooth Follow | USB Switch Follow |
+|:---:|:---:|
+| <img src="Docs/Previews/bluetooth.png" width="330" alt="Choose a Bluetooth keyboard and mouse in Conflux"> | <img src="Docs/Previews/usbGroup.png" width="330" alt="Review the devices detected on a USB switch"> |
 
 ## Installation
 
-This guide covers the **1.5 preview**. Check the version on [GitHub Releases](https://github.com/codelikeabhi/conflux/releases) or [build the preview from source](#build-from-source). Earlier releases have fewer controls.
+[**Download the 1.6 preview**](https://github.com/codelikeabhi/conflux/releases/tag/v1.6.0) · [Mac Guide](Docs/Mac.md) · [Linux & Windows Guide](Docs/Setup.md) · [Build From Source](#build-from-source)
 
 ### macOS
 
-On an **Apple Silicon Mac with macOS 13 or later**, install the menu bar app and LG command-line tool with [Homebrew](https://brew.sh/).
+On an **Apple Silicon Mac running macOS 13 or later**, install the menu bar app and command-line tool with [Homebrew](https://brew.sh/).
 
 ```sh
-brew tap codelikeabhi/conflux https://github.com/codelikeabhi/conflux.git && brew install --cask codelikeabhi/conflux/conflux
+brew tap codelikeabhi/conflux https://github.com/codelikeabhi/conflux.git
+brew install --cask codelikeabhi/conflux/conflux
 ```
 
-Open **Conflux** from Applications and click its menu bar icon. See [Homebrew Setup](Docs/Mac.md#homebrew-setup) for upgrades, removal or switching from a ZIP installation.
-
-**Prefer a ZIP?** Extract [Conflux for Mac](https://github.com/codelikeabhi/conflux/releases/download/v1.5.0/Conflux-1.5.0-macOS-arm64.zip) and move **Conflux.app** to Applications. Keep the separate `conflux` executable for [Apple Shortcuts or shell commands](Docs/Mac.md#command-line).
-
-The preview is ad hoc signed and unnotarized. If macOS blocks it, build locally. Liquid Glass is available on macOS 26 and later.
+Or extract the [Mac ZIP](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/Conflux-1.6.0-macOS-arm64.zip) and move **Conflux.app** to Applications. Open Conflux and click its menu bar icon. The preview is ad hoc signed and unnotarized. If macOS blocks it, [build locally](#build-from-source). See [Homebrew Setup](Docs/Mac.md#homebrew-setup) for updates and removal.
 
 ### Linux
 
-Run `uname -m` to find your architecture. Use **one** of these commands from your download folder on x86_64. For aarch64, see the [ARM64 package commands](Docs/Setup.md#linux).
+Run `uname -m`. For **x86_64**, download the package for your distribution and run the corresponding command from your download folder. See [ARM64 and portable builds](Docs/Setup.md#linux) for other options.
 
 | Distribution | Install |
 |---|---|
-| Debian / Ubuntu | `sudo apt install ./conflux-switch_1.5.0-1_amd64.deb` |
-| Fedora | `sudo dnf install ./conflux-switch-1.5.0-1.x86_64.rpm` |
-| Arch Linux | `sudo pacman -U ./conflux-switch-1.5.0-1-x86_64.pkg.tar.zst` |
+| [Debian / Ubuntu](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/conflux-switch_1.6.0-1_amd64.deb) | `sudo apt install ./conflux-switch_1.6.0-1_amd64.deb` |
+| [Fedora](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/conflux-switch-1.6.0-1.x86_64.rpm) | `sudo dnf install ./conflux-switch-1.6.0-1.x86_64.rpm` |
+| [Arch Linux](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/conflux-switch-1.6.0-1-x86_64.pkg.tar.zst) | `sudo pacman -U ./conflux-switch-1.6.0-1-x86_64.pkg.tar.zst` |
 
-Open **Conflux Switch** from your application menu or run `conflux-switch` as your regular user. The packages open a terminal menu. Prefer a portable copy? Extract the Linux `.tar.gz` or ZIP and follow the [BlueZ and ddcutil setup](Docs/Setup.md#linux).
+Open **Conflux Switch** or run `conflux-switch` as your regular user. The preview packages are unsigned.
 
 ### Windows
 
-On Windows 10 or 11, extract the **Windows x64 or ARM64 ZIP** and open **conflux-switch.exe**. The interactive menu uses built-in Windows PowerShell for Bluetooth discovery. Leave your security settings in place.
+On **Windows 10 or 11**, extract the [x64 ZIP](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/Conflux-1.6.0-windows-x64.zip) or [ARM64 ZIP](https://github.com/codelikeabhi/conflux/releases/download/v1.6.0/Conflux-1.6.0-windows-arm64.zip) and open **conflux-switch.exe**. Bluetooth discovery uses built-in Windows PowerShell.
+
+On Windows and Linux, start with the terminal menu. After setup choose **Show Tray Menu** for manual switching. Keep the console open. Linux requires a [compatible tray host](Docs/Setup.md#tray-menu).
 
 ## Your First Switch
 
-Connect both computers and wake them. Start with one input full screen. For Bluetooth Follow, pair each device to a spare slot on the second computer and check that both work there. Return both to the computer running Conflux.
-
 > [!IMPORTANT]
-> Keep the monitor’s Input menu within reach for setup. Some docks and displays stop carrying commands when another input is visible. If the picture stays on the other computer, select the original input on the monitor.
+> Enable **DDC/CI** in the monitor settings and wake both computers. Some docks or monitors stop accepting commands when the other picture appears. Keep the physical **Input** menu within reach to restore the original input.
 
 ### Check Your Monitor
 
-- **LG 34U640B** · Use the Mac app over USB-C with the other computer on HDMI 1. Look for **DDC Connected** and select **Single**. The second computer needs no Conflux installation.
-- **Other Monitors on Mac** · Open **Help → Set Up Another Monitor**, choose **Other Input** and click **Test Both Inputs**. Choose **Save Inputs** only if you saw both pictures and the Mac returned.
-- **Linux & Windows** · Choose **Check Compatibility**, then **Set Up Devices and Monitor** for Bluetooth Follow or **Set Up Monitor Only** for manual control. Type `TEST` to try the switch and `YES` only after seeing both pictures.
+1. Show the computer running Conflux full screen. On Mac, Conflux detects standard displays at first launch. On Windows or Linux, choose **Check Compatibility**, then select Bluetooth, USB switch or monitor-only setup.
+2. Choose the second connected input. USB-C may appear as DisplayPort. Select **Test Both Inputs** on Mac or type `TEST` in the console. Save only after seeing the other computer and the original picture return.
+3. For a second monitor, test its inputs separately. Each screen needs a distinct identity. A failure can leave one screen switched, so check both pictures.
+
+| Verify Each Display | Choose a Workspace |
+|:---:|:---:|
+| <img src="Docs/Previews/workspaceSetup.png" width="330" alt="Configure a monitor and test its inputs"> | <img src="Docs/Previews/workspace.png" width="330" alt="Choose Work, Personal or Mixed across two displays"> |
 
 ### Keyboard & Mouse
 
-On Mac, choose **Devices → Bluetooth** and look for both devices **On Mac**. On Linux or Windows, choose **Follow Devices** and keep the terminal open.
+- **Bluetooth** · Pair both devices to each computer using separate slots. On Mac choose **Devices → Bluetooth**. On Windows or Linux choose **Follow Devices** after setup. Switch the keyboard first, wait about three seconds on Mac or five seconds on Windows and Linux, then switch the mouse. Switch both back to return.
+- **USB** · Eject storage on the switch first. Choose **Devices → USB → Learn Switch** on Mac or **Set Up USB Switch** in the console. Press the switch, wait eight seconds and press again. Confirm the group before enabling Follow.
 
-| Choose an Input | Enable Bluetooth Follow |
-|:---:|:---:|
-| ![Mac menu showing the last USB-C request and both input buttons](Docs/Previews/dark.png) | ![Keyboard and Mouse panel with two selected Bluetooth devices on the Mac](Docs/Previews/bluetooth.png) |
-
-Switch the keyboard first. Wait about **three seconds on Mac** or **five seconds on Linux and Windows**, then switch the mouse. Wait for the picture to settle before typing. Switch both back to return.
-
-Conflux sees a disconnect, but cannot tell which computer a device joined. Sleeping devices can look like a switch. If you miss a transfer, reconnect both devices to the original computer before trying again.
+Conflux sees connections and disconnections. It cannot select Bluetooth slots or tell which computer a device joined. Sleeping peripherals or an unplugged USB hub can resemble a switch.
 
 ### Keyboard Shortcuts
 
-| Platform | This Computer | Other Computer | Where to Enable |
-|---|---|---|---|
-| **macOS** | ⌃⌥⌘1 | ⌃⌥⌘2 | **Shortcuts** in the menu bar |
-| **Windows** | Ctrl + Alt + Shift + 1 | Ctrl + Alt + Shift + 2 | **Keyboard Shortcuts** in the console |
-| **Linux** | Ctrl + Super + 1 | Ctrl + Super + 2 | **Keyboard Shortcuts** and the desktop approval dialog |
+| Platform | This Computer | Other Computer |
+|---|---|---|
+| macOS | ⌃⌥⌘1 | ⌃⌥⌘2 |
+| Windows | Ctrl + Alt + Shift + 1 | Ctrl + Alt + Shift + 2 |
+| Linux | Ctrl + Super + 1 | Ctrl + Super + 2 |
 
-Use the keyboard on the computer running Conflux. **Arrival Mode** enables only the local shortcut. Linux shows the keys your desktop approved. See [custom bindings and fallback options](Docs/Setup.md#keyboard-shortcuts).
+Enable shortcuts on the computer receiving your keystrokes. Arrival Mode offers only the local shortcut. Linux desktops may assign different keys. [Mac Shortcuts](Docs/Mac.md#keyboard-shortcuts) · [Windows & Linux Shortcuts](Docs/Setup.md#keyboard-shortcuts)
 
-On Mac, ⌃⌥⌘ means Control, Option and Command. Change the final key or choose **Off** in **Shortcuts**. The LG profile adds **⌃⌥⌘P** for the equal split and **⌃⌥⌘I** to close Picture in Picture.
-
-For terminal access, start with `conflux-switch scan` on Linux, `.\conflux-switch.exe scan` on Windows or `./conflux status` for the Mac LG profile. These commands leave the picture unchanged.
+For a verified two-screen setup, try `conflux workspace mixed` on Mac, `conflux-switch mixed` on Linux or `.\conflux-switch.exe mixed` on Windows. [Mac Commands](Docs/Mac.md#command-line) · [Windows & Linux Commands](Docs/Setup.md#automation-and-recovery)
 
 ## Compatibility
 
-| Controller | Tested So Far |
-|---|---|
-| **Mac · LG 34U640B** | USB-C ↔ HDMI 1, Bluetooth Follow, brightness, contrast, equal split and closing PIP on real hardware. Start PIP from the LG menu. |
-| **Mac · Standard DDC/CI** | Tested with simulated monitor responses. |
-| **Linux · x64 and ARM64** | Packaged clients launched in a container. Bluetooth, DDC and desktop shortcut tests used simulated devices and a mock portal. |
-| **Windows · x64 and ARM64** | Cross-compiled. Physical testing is pending. |
+Standard switching requires a monitor that advertises its inputs and reports changes reliably over DDC/CI. Check your cable and dock too. [Browse hardware results](Docs/Compatibility.md) or [share your own](https://github.com/codelikeabhi/conflux/issues/new?template=compatibility.yml).
 
-The standard profile requires an advertised input list and reliable [DDC/CI input readings](https://www.ddcutil.com/command_capabilities/) on VCP `0x60`. The LG 34U640B returned identical readings with both pictures visible. Its Mac profile shows **Last Request** after a successful command. [See the LG readings](Docs/Mac.md#switch-computers).
+**Preview coverage** · USB Follow and multi-monitor workspaces are experimental. Tests use simulated monitors and devices. Linux packages have run in containers. Windows builds are cross-compiled and await physical testing.
+
+One real desk verified Bluetooth Follow in both directions between USB-C and HDMI 1 using the [LG 34U640B Mac profile](Docs/Mac.md#lg-34u640b). That display reports stale input values, so the app shows **Last Request**. [Split-screen controls](Docs/Mac.md#use-two-inputs) and [experimental network sharing](Docs/Mac.md#network-sharing-with-linux) are specific to that profile.
+
+## Compare Apps
+
+| App | Main Workflow | Platforms | Price |
+|---|---|---|---|
+| **Conflux 1.6 Preview** | Guided Bluetooth or USB switching, input tests and workspaces | macOS, Windows, Linux | Free |
+| [display-switch](https://github.com/haimgel/display-switch) | USB device rules switch multiple monitor inputs | macOS, Windows, Linux | Free |
+| [SimpleKVM](https://github.com/fiddyschmitt/SimpleKVM) | USB-triggered switching across monitors | macOS, Windows, Linux | Free |
+| [Mac Screen Switcher](https://github.com/freeyy/mac-screen-switcher) | A Bluetooth device reconnects and brings the Mac back | macOS | Source build |
+| [Lunar](https://lunar.fyi/shortcuts) | Hotkeys and Apple Shortcuts for display settings | macOS | [Free tier · Pro $23](https://lunar.fyi/) |
+| [DisplayBuddy](https://displaybuddy.app/press) | Monitor controls, hotkeys and presets | macOS, Windows | [Personal $24.99 for one Mac](https://displaybuddy.app/pricing) |
+| [Deskflow](https://github.com/deskflow/deskflow) | Share a keyboard and mouse over the network | macOS, Windows, Linux | Free |
+| [Synergy 3 Lite](https://symless.com/synergy/purchase?sku=S3P) | Share input and clipboard across computers | macOS, Windows, Linux | [$49 for up to three computers](https://symless.com/synergy/purchase?sku=S3P) |
+
+Each row highlights one workflow. Platform support varies by hardware and OS version. Prices in USD checked December 18, 2026.
 
 ## Help Improve Conflux
 
-Start by [searching existing issues](https://github.com/codelikeabhi/conflux/issues?q=is%3Aissue). If someone has reported the same problem, add your setup and observations to that thread.
+**Did your screen switch back?** Star Conflux to find it again, or [share a compatibility result](https://github.com/codelikeabhi/conflux/issues/new?template=compatibility.yml). Failed switches help too.
 
-| How to Help | What to Share |
-|---|---|
-| [**Report a Bug**](https://github.com/codelikeabhi/conflux/issues/new?title=%5BBug%5D%20&body=Conflux%20version%20and%20OS%3A%0ASetup%20and%20switching%20mode%3A%0ASteps%20to%20reproduce%3A%0AExpected%20result%3A%0AActual%20result%3A) | Include your Conflux and OS versions, steps to reproduce, and expected and actual results. For switching issues, list the monitor, ports, dock and which picture appeared. |
-| [**Suggest an Improvement**](https://github.com/codelikeabhi/conflux/issues/new?title=%5BImprovement%5D%20&body=What%20I%20want%20to%20do%3A%0AWhat%20gets%20in%20the%20way%3A%0AHow%20Conflux%20could%20help%3A) | Describe what you’re trying to do, where you get stuck and how you’d like Conflux to behave. |
-| [**Contribute a Change**](https://github.com/codelikeabhi/conflux/fork) | Fork the repository, make a focused change on a branch and open a pull request against `main`. For code changes, [run the relevant tests](#build-from-source) and share which platforms you tested. |
-
-You can also help by improving the guides or sharing results from your hardware. Before posting, remove serial numbers, Bluetooth addresses, pairing codes and other private details from logs and screenshots.
+- [Report a Bug](https://github.com/codelikeabhi/conflux/issues/new?title=%5BBug%5D%20) · Include your OS, Conflux version, steps and what appeared on screen. Remove serial numbers, pairing codes and device addresses.
+- [Suggest an Improvement](https://github.com/codelikeabhi/conflux/issues/new?title=%5BImprovement%5D%20) · Describe your desk and the action you wish were easier.
+- [Contribute a Change](https://github.com/codelikeabhi/conflux/fork) · Check [existing issues](https://github.com/codelikeabhi/conflux/issues), open a focused pull request against `main` and include your test results.
 
 ## Build From Source
 
 <details>
 <summary><strong>Mac, Linux &amp; Windows Build Commands</strong></summary>
 
-Run these commands from the project root. Local builds go into `dist/`.
+Run from the project root. Builds go into `dist/`.
 
 **Mac** · Use Xcode or Command Line Tools with the macOS 26 SDK or later. Quit Conflux before rebuilding.
 
@@ -160,7 +153,7 @@ swift test
 open dist/Conflux.app
 ```
 
-**Linux & Windows** · Use Go 1.23 or later, Bash, zip and tar. The script cross-compiles both architectures. For native Linux packages and checksums, install [nFPM](https://nfpm.goreleaser.com/docs/configuration/) and run `./build-switch.sh --packages` in place of the last command.
+**Linux & Windows** · Use Go 1.23 or later, Bash, zip and tar. For Linux packages and checksums, install [nFPM](https://nfpm.goreleaser.com/docs/configuration/) and run `./build-switch.sh --packages` in place of the last command.
 
 ```sh
 (cd Switch && go test ./...)
@@ -172,8 +165,8 @@ open dist/Conflux.app
 ---
 
 <p align="center">
-  <a href="Docs/Mac.md#use-two-inputs">Split Screen</a> ·
-  <a href="Docs/Mac.md#troubleshooting">LG Troubleshooting</a> ·
-  <a href="Docs/Setup.md#automation-and-recovery">Linux &amp; Windows Commands</a> ·
+  <a href="Docs/Mac.md#troubleshooting">Mac Troubleshooting</a> ·
+  <a href="Docs/Setup.md#automation-and-recovery">Windows &amp; Linux Recovery</a> ·
+  <a href="LICENSE">Apache 2.0 License</a> ·
   <a href="#conflux">Back to Top</a>
 </p>

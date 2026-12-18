@@ -1,0 +1,66 @@
+name: Monitor Compatibility
+description: Record a working setup, a failed return or a read-only check.
+title: "[Compatibility] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is a public report. Remove serial numbers, EDID dumps, fingerprints, device addresses and names that identify you. A read-only check is welcome. Only try switching when you can return using the monitor's Input menu.
+  - type: input
+    id: monitor
+    attributes:
+      label: Monitor Make and Model
+      placeholder: Include each display for a workspace
+    validations:
+      required: true
+  - type: input
+    id: controller
+    attributes:
+      label: Conflux Version and Controller OS
+      placeholder: "1.6.0, Windows 11 x64"
+    validations:
+      required: true
+  - type: input
+    id: route
+    attributes:
+      label: Video Inputs and Cable Path
+      description: Include any adapters and dock models. Identify the controller's input.
+      placeholder: DisplayPort on the controller, HDMI 1 on the other computer
+    validations:
+      required: true
+  - type: dropdown
+    id: method
+    attributes:
+      label: Switching Method
+      options:
+        - Read-only check
+        - Input test or manual control
+        - Bluetooth Follow
+        - USB Switch Follow
+        - Arrival Mode
+        - Workspace preset
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: What Appeared on Screen?
+      options:
+        - Both pictures appeared and the original returned
+        - Switched away but could not return automatically
+        - Did not switch away
+        - Only some displays switched
+        - No switch attempted or unsure
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Reviewed Compatibility Report
+      description: On Mac use Help → Check Compatibility → Copy Report. On Windows or Linux use Compatibility Report. Review before pasting.
+      render: text
+  - type: textarea
+    id: details
+    attributes:
+      label: Other Observations
+      description: Include relevant peripheral models, the behavior after sleep and any recovery steps.

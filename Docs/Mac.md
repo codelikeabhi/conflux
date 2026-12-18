@@ -1,18 +1,140 @@
 # Conflux for Mac
 
-[Overview](../README.md) · [Keyboard & Mouse](#keyboard--mouse) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting)
+[Overview](../README.md) · [Setup](#mac-setup) · [Keyboard & Mouse](#keyboard--mouse) · [Workspaces](#workspaces) · [Automation](#command-line) · [Troubleshooting](#troubleshooting)
+
+**Conflux 1.6 Preview** runs in the menu bar on Apple Silicon Macs with macOS 13 or later. You can switch a shared monitor manually, follow a pair of Bluetooth devices or follow a physical USB switch. Keep the Mac awake for automatic switching.
 
 ## Mac Setup
 
-The screenshots show the Reduce Transparency layout. The system provides the glass effects in the running app.
+Install from [Homebrew](#homebrew-setup) or [download the Mac ZIP](../README.md#macos) and move **Conflux.app** to Applications. Keep the separate `conflux` executable if you want [automation](#command-line). The preview is ad hoc signed and unnotarized. If macOS blocks it, [build from source](../README.md#build-from-source).
 
-| Light | Dark |
-|:---:|:---:|
-| ![Conflux in light mode with MacBook on USB-C and Linux on HDMI 1](Previews/light.png) | ![Conflux in dark mode with Single selected and both picture sliders visible](Previews/dark.png) |
+1. Connect both computers to separate video inputs. Wake them, enable **DDC/CI** in the monitor menu and show the Mac full screen. Note the Mac’s physical input so you can return manually.
+2. Open **Conflux** from Applications and click the menu bar icon. On first launch, Conflux opens **Monitor Setup** when it detects a standard display. If necessary, choose **Set Up Another Monitor**. A recognized [LG 34U640B](#lg-34u640b) has separate controls.
+3. Choose **Help → Check Compatibility** to review the inputs the monitor reports. **Refresh** reads the display without switching. **Copy Report** copies the summary locally. Review it before sharing. A readable input list alone cannot prove that switching back works.
+4. Return to setup and choose **Other Input**. USB-C may appear as DisplayPort. For two computers, leave **Arrival Mode** off. For three or more, see [Arrival Mode](#arrival-mode).
+5. Choose **Test Both Inputs**. The picture should move to the other computer and back. If the link drops, use the monitor’s Input menu to return. Choose **Save Inputs** only if you saw both pictures in that order. Repeat for each display.
 
-### Homebrew Setup
+<p align="center">
+  <img src="Previews/standard.png" width="340" alt="Choose the second video input during Monitor Setup">
+  <img src="Previews/compatibility.png" width="340" alt="Review a compatibility report locally before copying it">
+</p>
 
-This repository doubles as a [Homebrew tap](https://docs.brew.sh/Taps). The [Conflux cask](../Casks/conflux.rb) installs the 1.5 preview on Apple Silicon Macs running macOS 13 or later.
+For automatic startup, turn on **Help → Launch at Login** in the installed app. If prompted, use **Open Login Items** to review approval in System Settings. The screenshots use example devices and reduced transparency.
+
+## Switch Computers
+
+Choose **This Mac** or **Other Computer** to change the picture on a single standard display. Use [Workspaces](#workspaces) for multiple displays. These controls leave your keyboard and mouse connected where they are. To have the picture follow the devices instead, choose one mode under **Devices**. Choose **Off** for manual control.
+
+### Keyboard Shortcuts
+
+| Default | Action |
+|---|---|
+| ⌃⌥⌘1 | Return all configured displays to this Mac |
+| ⌃⌥⌘2 | Switch all configured displays to the other computer |
+
+Press **Control + Option + Command** with the final key on a keyboard connected to the Mac. Open **Shortcuts** to change that key or choose **Off**. A return request can wait for a switch in progress. **Quit** or ⌘Q releases the shortcuts. Click an active panel button again or choose **Done** to return to the main view.
+
+## Keyboard & Mouse
+
+For two computers, only the Mac needs Conflux if the monitor accepts commands from the Mac while showing the other input. Neither local follow mode sends keystrokes over a network. Both are opt-in.
+
+### Follow the Bluetooth Switches
+
+1. Pair the keyboard and mouse with both computers using separate Bluetooth slots. Keep the Mac pairings intact. Verify typing and pointing on each computer.
+2. Return both devices to the Mac. Choose **Devices → Bluetooth**. Check that the right devices show **On Mac**. Conflux selects a keyboard and mouse automatically when there is only one of each.
+3. Switch one device to the other computer, wait about **three seconds**, then switch the second. Conflux waits two seconds after both leave before requesting the other input.
+4. Switch both back to the Mac to return.
+
+Conflux observes connection changes. It cannot select a Bluetooth slot or identify the destination computer. **Away** can also mean asleep or out of range. Departures must be 0.35–20 seconds apart to filter out a single dropout or a simultaneous radio reset.
+
+### Follow a USB Switch
+
+A physical USB switch moves the peripherals. Each computer still needs its own video cable to the monitor.
+
+1. Connect the switch to this Mac. Eject any storage on the switch before changing computers.
+2. Choose **Devices → USB → Learn Switch**. Press the hardware button once, wait **eight seconds**, then press it again to return. Leave other USB devices connected. The display stays on this Mac while Conflux learns.
+3. Wait for the group to reconnect. Review the list and choose **Enable USB Follow** only if the devices belong to your switch. Wait for **USB Follow Ready**.
+4. Press the switch and allow a few seconds for the whole group to move. Press again to return. Disconnecting the entire group can look like a button press. Use **Pause** before unplugging it or **Forget Group** to learn a new setup.
+
+<p align="center">
+  <img src="Previews/usb.png" width="340" alt="Start learning a physical USB switch">
+  <img src="Previews/usbGroup.png" width="340" alt="Check the detected USB group before enabling automatic switching">
+</p>
+
+### Arrival Mode
+
+For three or more computers, use the standard profile and enable **Arrival Mode** during setup on each participating computer. Each selects its own input when the devices arrive. A departure cannot tell Conflux which computer you chose. Only the local shortcut is available in this mode. See the [Linux & Windows guide](Setup.md) for the other computers.
+
+## Workspaces
+
+On the Mac, test and save each standard display separately. Conflux uses the order you confirmed them. Set **This Mac** to **Work** or **Personal** to identify the computer. The other computer gets the remaining role.
+
+| Preset | Display 1 | Other Displays |
+|---|---|---|
+| Work | Work | Work |
+| Personal | Personal | Personal |
+| Mixed | Work | Personal |
+
+<p align="center">
+  <img src="Previews/workspaceSetup.png" width="340" alt="Test each display separately, starting with display 1 of 2">
+  <img src="Previews/workspace.png" width="340" alt="Mixed workspace with the first display on Work and the second on Personal">
+</p>
+
+Conflux checks the group before switching one display at a time. If a check fails, switching stops. Use **Return** on a specific display, then **Refresh Displays**. Arrival Mode offers **Return All to This Mac** in place of the three presets. Displays with identical monitor IDs cannot be distinguished safely.
+
+## Command Line
+
+Run `conflux --help` to check the installed tool. For ZIP installations, run `./conflux` from the extracted folder. Save the standard inputs in **Conflux.app** before running workspace commands.
+
+| Command | Action |
+|---|---|
+| `conflux check standard` | Read standard display capabilities and current inputs without switching |
+| `conflux workspace local` | Return configured displays to this Mac |
+| `conflux workspace other` | Show the other computer |
+| `conflux workspace work` | Show the Work computer |
+| `conflux workspace personal` | Show the Personal computer |
+| `conflux workspace mixed` | Put display 1 on Work and the rest on Personal |
+
+The command prints each monitor’s reported input after a successful switch. Verify the pictures during setup. Use the [model-specific commands](#lg-34u640b) for the separate LG profile.
+
+<details>
+<summary><strong>Apple Shortcuts &amp; Stream Deck</strong></summary>
+
+Run `command -v conflux` in Terminal to find the installed path. Replace the path in this example if yours differs. Start with a return command and test it before creating an away action.
+
+```sh
+#!/bin/sh
+exec /opt/homebrew/bin/conflux workspace local
+```
+
+- **Apple Shortcuts** — Create a shortcut called **Return to Mac**, add **Run Shell Script** and paste the example. Review [Apple’s script settings](https://support.apple.com/guide/shortcuts-mac/advanced-shortcuts-settings-apdfeb05586f/mac) if prompted. Duplicate the shortcut and change `local` to `mixed` for a two-display preset.
+- **Stream Deck** — Assign **System → Hotkey** to ⌃⌥⌘1 for a running Conflux app. For a named workspace, save the example as a plain-text file such as `~/conflux-mixed.sh`, change `local` to `mixed`, run `chmod +x "$HOME/conflux-mixed.sh"` and select the file under [System → Open](https://help.elgato.com/hc/en-us/articles/360028234471-Elgato-Stream-Deck-System-Actions-Hotkey-Open-Website-Multimedia). Keep a return key connected to the Mac.
+
+</details>
+
+## Troubleshooting
+
+| What Happened | What to Try |
+|---|---|
+| Lost the Mac picture | Wait for the switch to finish. Return your keyboard to the Mac and press ⌃⌥⌘1. If the link disappeared, use the monitor’s Input menu. |
+| Missing inputs or no response | Wake the display, connect directly without a dock, quit other DDC utilities and refresh. The standard profile needs a reliable input list and readback. macOS updates can affect the private IOAVService interface. |
+| Only some displays switched | Use **Return** for each affected display. Restore the cable or monitor that stopped responding, then refresh. When replacing a display, use **Help → Reset Inputs** and repeat setup. Resetting clears the saved group. |
+| Bluetooth missed the switch | Reconnect both devices to the Mac after sleep. Use **Refresh Devices** in the device selector. Devices without distinct identifiers or those that stay connected to both computers may not work. |
+| USB learning failed | Keep the same ports and devices connected. Finish the round trip within a minute. If the group changed, choose **Forget Group** and learn it again. Switches that keep USB devices visible to both computers cannot trigger Follow. |
+| A shortcut does nothing | Check the assignment under **Shortcuts** and choose an unused key. Verify that the Mac receives the keystroke and the monitor is awake. |
+
+<details>
+<summary><strong>Recover a Partial Switch</strong></summary>
+
+<p align="center">
+  <img src="Previews/recovery.png" width="340" alt="Return each affected display, then refresh after reconnecting">
+</p>
+
+If a display reads **Unknown**, check its picture before using **Return**. If Conflux cannot reach it, select the Mac’s input on the monitor itself.
+
+</details>
+
+## Homebrew Setup
 
 If you installed the ZIP, quit Conflux and move the existing app out of Applications before installing. If you put a standalone `conflux` command on your PATH, check `which -a conflux` for duplicate copies.
 
@@ -22,7 +144,7 @@ brew install --cask codelikeabhi/conflux/conflux
 open /Applications/Conflux.app
 ```
 
-The app appears in the menu bar. Run `conflux --help` to check the LG command-line tool without changing the display. To install only the app, add `--no-binaries` to the install command.
+The app appears in the menu bar. Run `conflux --help` to check the command-line tool without changing the display. To install only the app, add `--no-binaries` to the install command.
 
 | Action | Command |
 |---|---|
@@ -30,41 +152,23 @@ The app appears in the menu bar. Run `conflux --help` to check the LG command-li
 | Uninstall | `brew uninstall --cask codelikeabhi/conflux/conflux` |
 | Remove the Tap After Uninstalling | `brew untap codelikeabhi/conflux` |
 
-Uninstalling leaves your preferences and monitor pairing in place. The preview is ad hoc signed and unnotarized. If macOS blocks it, [build from source](../README.md#build-from-source).
+Uninstalling leaves your preferences and monitor pairing in place.
 
-### Standard DDC/CI Monitors
-
-1. Run the 1.5 preview with one external monitor connected. Enable DDC/CI on the monitor and show this Mac full screen.
-2. Click **Set Up Another Monitor** in the connection panel or under **Help**. USB-C can appear as DisplayPort. Select a second connected input. For three or more computers choose **Arrival Mode (3+ Computers)**.
-3. Click **Test Both Inputs**. Conflux requests the second source, checks the reading, then requests the original input. If the monitor stops responding, select the Mac input with its physical controls.
-4. Return to the menu and choose **Save Inputs** only if both pictures appeared. This makes **Shortcuts** and **Devices** available. Open **Devices → Bluetooth** and check the keyboard and mouse selectors. Use **Help** to reset the setup or return to the LG profile.
-
-| Choose an Input | Review the Test |
-|:---:|:---:|
-| ![Monitor Setup with the current DisplayPort input and a second input picker](Previews/standard.png) | ![HDMI 1 selected with recovery advice and Test Both Inputs enabled](Previews/selected.png) |
-
-### LG 34U640B
-
-1. Connect the LG directly to an Apple Silicon Mac over **USB-C**. Connect the second computer to **HDMI 1**.
-2. Install with [Homebrew](#homebrew-setup) or [download the Mac ZIP](../README.md#macos) and move **Conflux.app** to Applications.
-3. Open Conflux and click the display icon in the menu bar. Look for the green dot and **DDC Connected**. There is no Dock window.
-
-Conflux targets macOS 13 or later. The preview is ad hoc signed and has not been notarized by Apple. If macOS blocks the download, you can [build from source](../README.md#build-from-source).
-
-In the LG profile the first status check pairs the app and CLI with one LG 34U640B. Connect only one matching display during setup. The monitor fingerprint stays in `~/Library/Application Support/Conflux/monitor.sha256`. Other models and ambiguous matches are blocked.
-
-## LG Controls on Mac
-
-### Switch Computers
-
-Select **Single**, then choose **MacBook** for USB-C or **Linux** for HDMI 1. The names describe the tested setup. The buttons select physical ports regardless of the computer attached.
-
-Keep the Mac awake and use a keyboard connected to it. The quickest way back from HDMI 1 is **⌃⌥⌘1**. Allow about 7–9 seconds for each switch and its checks. A return request can wait for an in-progress switch to finish.
-
-**Last Request** shows the last port requested through the app or CLI after the LG responded. Hover over it to see when. It appears in Single mode after your first successful request and is saved locally for the paired display. A manual change on the LG can leave this history out of date.
+## LG 34U640B
 
 <details>
-<summary>Why Can’t Conflux Show the Active Input?</summary>
+<summary><strong>Tested Example · Mac via USB-C and Linux via HDMI 1</strong></summary>
+
+Connect one LG 34U640B directly to the Mac over USB-C and the other computer to HDMI 1. Choose **Help → Use LG 34U640B** if needed. The first status check pairs the app and CLI with that display. To replace it, quit Conflux, move `~/Library/Application Support/Conflux/monitor.sha256` aside and reopen with only the replacement LG connected.
+
+In **Single**, choose **This Mac** for USB-C or **Computer 2** for HDMI 1. Allow about 7–9 seconds for each switch and its checks. Select **Input → USB-C** on the LG if the link drops. Bluetooth Follow was tested with a [Kreo Swarm](https://kontrol.kreo-tech.com/downloads/swarm) and [Amkette XS Flow](https://www.amkette.com/products/xs-series-flow-wireless-mouse).
+
+<p align="center">
+  <img src="Previews/light.png" width="340" alt="LG controls for USB-C and HDMI 1">
+  <img src="Previews/bluetooth.png" width="340" alt="A Bluetooth keyboard and mouse connected to the Mac">
+</p>
+
+**Last Request** shows the most recent input requested successfully by Conflux in Single mode. Hover for the time. Manual changes can leave this history out of date.
 
 During a visually confirmed USB-C → HDMI 1 → USB-C test, the picture changed twice. The values below never changed. Neither the source codes nor signal timing distinguished the pictures on this LG.
 
@@ -77,43 +181,54 @@ During a visually confirmed USB-C → HDMI 1 → USB-C test, the picture changed
 
 The table records raw current values. See the [ddcutil VCP reference](https://www.ddcutil.com/vcpinfo_output/) for standard code definitions. The standard monitor profile uses the source the monitor reports.
 
-</details>
+Drag **Brightness** or **Contrast** and release to apply. Conflux reads back the result. Use refresh after manual changes.
 
 ### Use Two Inputs
 
-| Picture by Picture | Picture in Picture |
-|:---:|:---:|
-| ![PBP 50/50 selected, with a reminder to select Single before switching inputs](Previews/pbp.png) | ![Picture in Picture detected with the Close PIP button available](Previews/pip.png) |
+<p align="center">
+  <img src="Previews/pbp.png" width="340" alt="PBP 50/50 splits the display into equal halves">
+  <img src="Previews/pip.png" width="340" alt="Close PIP returns to a single picture">
+</p>
 
-- **PBP** — Click **PBP 50/50** to split the display into two equal halves. Choose **Single** to return to full width. If the second half is blank, select the secondary input in the LG menu and enable the external output on that computer.
-- **PIP** — Enable the inset on the monitor under **Input → PBP/PIP**. Click refresh in Conflux, then **Close PIP** to return to Single. Closing PIP leaves a PBP split intact.
+- **Picture by Picture** — Click **PBP 50/50** or press ⌃⌥⌘P. Choose **Single** for full width. If half is blank, select the secondary source in the LG menu and enable video output on that computer.
+- **Picture in Picture** — Enable the inset on the LG under **Input → PBP/PIP**. Refresh Conflux, then choose **Close PIP** or press ⌃⌥⌘I. Closing PIP leaves PBP intact.
 
-PIP activation, inset size and position, source assignment, unequal splits, HDMI 2 and the standalone DisplayPort input have no verified controls in this preview.
+Automatic switching pauses in both layouts. PIP activation, inset size and position, source assignment, unequal splits, HDMI 2 and standalone DisplayPort have no verified controls in this preview.
 
-### Adjust the Picture
+### LG Commands
 
-Drag **Brightness** or **Contrast** and release to apply the level. Conflux reads back the result. Use the refresh button in the upper right to check the monitor after a manual change.
+Run `conflux status` to pair and read the display, or `conflux check` to see its compatibility summary. A successful input command confirms that the LG responded. Only the picture confirms which source is visible.
 
-## Keyboard & Mouse
+| Command | Action |
+|---|---|
+| `conflux usb-c` or `conflux hdmi-1` | Request an input in Single mode |
+| `conflux single` | Exit PBP or PIP |
+| `conflux pbp` or `conflux toggle-pbp` | Enable or toggle the equal split |
+| `conflux pip-off` | Close an active inset |
+| `conflux brightness 55` or `conflux contrast 70` | Set a level from 0 to 100 |
+| `conflux capabilities`, `conflux probe`, `conflux layout-probe` | Read monitor capabilities or diagnostic values |
 
-Open **Devices**. The 1.5 preview lets you select a connected Bluetooth keyboard and mouse from any vendor. When there is only one of each, Conflux selects them automatically. Ambiguous devices without a distinct identifier cannot be used. If your build lacks this panel, [build from source](../README.md#build-from-source). Both features are experimental and start off on first launch. Choose **Off** for display-only shortcuts.
+### Linux Resolution Warning
 
-| Bluetooth | Network |
-|:---:|:---:|
-| ![Bluetooth with the Kreo Swarm and Amkette XS Flow detected on the Mac](Previews/bluetooth.png) | ![Network pairing with the Linux certificate fingerprint field](Previews/network.png) |
+Choose an advertised timing in Linux display settings. The Mac cannot see which timing Linux selected.
 
-### Follow the Bluetooth Switches
+| Layout | Recommended Linux Timing |
+|---|---|
+| Full screen, HDMI compatibility 2.1 | 3440 × 1440 at 100 Hz |
+| Full screen, HDMI compatibility 1.4 | 3440 × 1440 at 50 Hz |
+| 50/50 PBP | 1720 × 1440 near 60 Hz |
+| PIP secondary picture | 1920 × 1080 near 60 Hz |
 
-1. Keep the existing Mac pairing on each device. Pair Linux on a **spare** Bluetooth slot on each device. The tested pair was the [Kreo Swarm](https://kontrol.kreo-tech.com/downloads/swarm) and [Amkette XS Flow](https://www.amkette.com/products/xs-series-flow-wireless-mouse). Check that each device works on both computers. Never hold a pairing key on the Mac slot.
-2. Return both devices to the Mac, select **Single**, then choose **Devices → Bluetooth**. Check that both rows say **On Mac** and the header shows **Bluetooth Follow Ready**. Seeing both devices while **Off** is selected leaves automatic switching disabled.
-3. Select the Linux slot on one device, wait about three seconds, then switch the other. Conflux waits two seconds after both leave before requesting HDMI 1.
-4. Switch both devices back to the Mac for USB-C. In PBP or PIP, use the same hardware switches to change computers while keeping the layout.
+See [LG’s timing tables](https://gscs-b2c.lge.com/open/downloadFile?fileId=gqnvVQCCrPYVUqkuHZ5HQ) and [LG’s resolution reminder guide](https://www.lg.com/us/support/help-library/lg-monitor-the-message-says-it-is-not-set-to-the-recommended-resolution-CT30017683-20154861533414).
 
-Conflux reads Mac connection metadata for the selected devices. It cannot select their Bluetooth slots or see which computer they joined. **Away** can also mean asleep or out of range. The two departures must be 0.35–20 seconds apart, so a single dropout or simultaneous radio reset is ignored. Bluetooth mode is remembered. After sleep or a missed switch, return both devices to the Mac and use **⌃⌥⌘1** if needed.
+</details>
 
-### Network Sharing With Linux
+## Network Sharing With Linux
 
-This experimental mode requires the Mac LG profile and a separate receiver on Linux. The Conflux Switch package serves a different purpose and cannot receive keystrokes. This build targets the [Deskflow 1.27 client](https://github.com/deskflow/deskflow/releases/tag/v1.27.0) using [Synergy protocol 1.6](https://github.com/deskflow/deskflow/blob/v1.27.0/src/lib/client/Client.cpp). The handshake and input packets have been tested on loopback. A live Linux desktop test is still needed.
+<details>
+<summary><strong>Experimental Deskflow Receiver · LG Profile Only</strong></summary>
+
+This experimental mode requires the Mac LG profile and a separate receiver on Linux. The Conflux Switch package serves a different purpose and cannot receive keystrokes. Conflux targets the [Deskflow 1.27 client](https://github.com/deskflow/deskflow/releases/tag/v1.27.0) using [Synergy protocol 1.6](https://github.com/deskflow/deskflow/blob/v1.27.0/src/lib/client/Client.cpp). The handshake and input packets have been tested on loopback. A live Linux desktop test is still needed.
 
 1. Put both machines on the same trusted local network. On Linux, open Deskflow as a **client**. Enable TLS and peer fingerprint verification. On Wayland, allow the input control request from the desktop portal. See [Deskflow's Linux notes](https://github.com/deskflow/deskflow#readme) if the portal is missing.
 2. Obtain the **Linux client's own** certificate fingerprint from Deskflow. If needed, use the certificate path shown in its security settings with `openssl x509 -in /path/to/certificate.pem -noout -fingerprint -sha256`. Transfer only the 64 hex digits, optionally separated by colons. Keep the PEM file private.
@@ -124,55 +239,4 @@ This experimental mode requires the Mac LG profile and a separate receiver on Li
 
 Only events delivered to Conflux's focused Linux window are forwarded, including input from the Mac's built-in keyboard and trackpad. System-reserved shortcuts, media keys and some layouts may differ. Losing focus or the receiver ends forwarding. Sleep stops listening. A reconnect requires a new send action. The listener uses TLS 1.3, checks one pinned client certificate and disables clipboard exchange. The Mac identity stays in `~/Library/Application Support/Conflux/Sharing/`. Keep that folder private.
 
-## Keyboard Shortcuts
-
-In the standard profile, the two input shortcuts target this Mac and the verified second source. Only the local shortcut is available in arrival mode. The LG profile uses the following defaults.
-
-| Shortcut | Action |
-|---|---|
-| ⌃⌥⌘1 | Switch to USB-C |
-| ⌃⌥⌘2 | Switch to HDMI 1, or send input when the network receiver is connected |
-| ⌃⌥⌘P | Toggle Single and 50/50 PBP |
-| ⌃⌥⌘I | Close PIP |
-
-Click **Shortcuts** to change the final key or select **Off**. The modifiers are Control, Option and Command. Choose **Help** and expand **Linux Resolution** or **Return to This Mac**. Click the active button again or choose **Done** to return. **Quit** or ⌘Q exits Conflux and releases its shortcuts.
-
-| Configure Shortcuts | Monitor Help |
-|:---:|:---:|
-| ![Shortcut settings with key pickers for both ports, PBP and Close PIP](Previews/shortcuts.png) | ![Help panel with Linux HDMI timings, PIP instructions and USB-C recovery](Previews/help.png) |
-
-## Command Line
-
-With Homebrew, use `conflux` in place of `./conflux` in the examples below. For a ZIP installation, run the commands from the extracted folder. If you have never opened the app, run `status` first to pair the monitor.
-
-```sh
-./conflux status
-./conflux --help
-```
-
-| Command | Action |
-|---|---|
-| `./conflux usb-c` or `./conflux hdmi-1` | Request an input in Single mode |
-| `./conflux single` | Exit PBP or PIP |
-| `./conflux pbp` or `./conflux toggle-pbp` | Enable or toggle the equal split |
-| `./conflux pip-off` | Close an active inset |
-| `./conflux brightness 55` or `./conflux contrast 70` | Set a level from 0 to 100 |
-| `./conflux capabilities`, `./conflux probe`, `./conflux layout-probe` | Read monitor capabilities or diagnostic values |
-
-For Apple Shortcuts, use **Run Shell Script** with the full path to the executable and one command. For example, if you put the CLI in `~/bin`, use `"$HOME/bin/conflux" usb-c`. An input command returning zero means the request was sent and the monitor responded. It cannot confirm the picture.
-
-## Troubleshooting
-
-- **Lost the Mac Picture?** Wait for the switch to finish and press ⌃⌥⌘1 on the Mac keyboard. If the USB-C link disappeared, use the LG joystick to select **Input → USB-C**.
-- **No Connection?** Wake the display, reconnect USB-C directly, quit other DDC utilities and refresh. Docks can interrupt DDC. The app uses private macOS IOAVService APIs, so macOS updates can affect compatibility.
-- **Replacing the Monitor?** Quit Conflux, move the local pairing file aside, connect just the replacement 34U640B and reopen the app.
-- **Linux Resolution Warning?** In Linux display settings choose an advertised timing for the current layout. The Mac cannot see the timing selected by Linux.
-
-| Layout | Recommended Linux Timing |
-|---|---|
-| Full screen, HDMI compatibility 2.1 | 3440 × 1440 at 100 Hz |
-| Full screen, HDMI compatibility 1.4 | 3440 × 1440 at 50 Hz |
-| 50/50 PBP | 1720 × 1440 near 60 Hz |
-| PIP secondary picture | 1920 × 1080 near 60 Hz |
-
-See [LG’s timing tables](https://gscs-b2c.lge.com/open/downloadFile?fileId=gqnvVQCCrPYVUqkuHZ5HQ) and [LG’s resolution reminder guide](https://www.lg.com/us/support/help-library/lg-monitor-the-message-says-it-is-not-set-to-the-recommended-resolution-CT30017683-20154861533414).
+</details>
