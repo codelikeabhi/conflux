@@ -84,7 +84,7 @@ struct Transaction {
 public enum Monitor {
     private static let log = Logger(subsystem: "local.conflux.monitor", category: "DDC")
     // Keep the CLI and the menu from interleaving a request/reply on the bus.
-    private static func exclusive<T>(_ operation: () throws -> T) throws -> T {
+    static func exclusive<T>(_ operation: () throws -> T) throws -> T {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("local.conflux.ddc.lock")
         let fd = open(url.path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw MonitorError("Could not open the DDC lock.") }

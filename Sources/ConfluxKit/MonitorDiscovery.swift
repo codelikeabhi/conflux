@@ -17,11 +17,14 @@ final class MonitorDiscovery {
     private let service: CFTypeRef
     private let receive: Transfer
     private let transmit: Transfer
+    private(set) var standardID: Data?
 
+    static func validEDID(_ edid: [UInt8]) -> Bool {
+        edid.count == 128 && edid.prefix(8).elementsEqual([0, 255, 255, 255, 255, 255, 255, 0])
+            && edid.reduce(UInt8(0), &+) == 0
+    }
     static func matches(_ edid: [UInt8]) -> Bool {
-        guard edid.count == 128, edid.prefix(8).elementsEqual([0, 255, 255, 255, 255, 255, 255, 0]),
-            edid.reduce(UInt8(0), &+) == 0
-        else { return false }
+        guard validEDID(edid) else { return false }
         // GSM 0x787E is the 34U640B's USB-C identity. Require a usable serial.
         let serial = edid[12..<16]
         return edid[8..<12].elementsEqual([0x1e, 0x6d, 0x7e, 0x78])
@@ -43,7 +46,7 @@ final class MonitorDiscovery {
         }
     }
 
-    init(allowPairing: Bool = false) throws {
+    init(allowPairing: Bool = false, standard: Bool = false) throws {
         func symbol<T>(_ name: String, _: T.Type) throws -> T {
             guard let p = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else {
                 throw MonitorError("This macOS build lacks \(name).")
@@ -72,9 +75,26 @@ final class MonitorDiscovery {
             external = true
             guard let candidate = create(nil, entry)?.takeRetainedValue() else { continue }
             var bytes = [UInt8](repeating: 0, count: 128)
-            guard read(candidate, 0x50, 0, &bytes, 128) == 0, Self.matches(bytes) else { continue }
+            guard read(candidate, 0x50, 0, &bytes, 128) == 0, Self.validEDID(bytes) else { continue }
+            if standard {
+                guard !bytes[8..<12].elementsEqual([0x1e, 0x6d, 0x7e, 0x78]) else { continue }
+                guard match == nil else {
+                    throw MonitorError("Connect one standard external monitor for setup.")
+                }
+                match = (candidate, Data(SHA256.hash(data: Data(bytes))))
+                continue
+            }
+            guard Self.matches(bytes) else { continue }
             guard match == nil else { throw MonitorError("Multiple LG 34U640B monitors. Connect only one.") }
             match = (candidate, Data(SHA256.hash(data: Data(bytes[8..<16]))))
+        }
+        if standard {
+            guard let match else {
+                throw MonitorError("No standard monitor found. Check DDC/CI and the cable.")
+            }
+            standardID = match.fingerprint
+            service = match.service
+            return
         }
         guard let match else {
             throw MonitorError(

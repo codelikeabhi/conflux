@@ -1,5 +1,12 @@
+import CryptoKit
 import Foundation
 import IOKit
+
+public struct Peripheral: Identifiable, Equatable, Codable {
+    public let id: String
+    public let name: String
+    public let keyboard: Bool
+}
 
 public struct BluetoothPair: Equatable {
     public var keyboard: Bool
@@ -7,33 +14,43 @@ public struct BluetoothPair: Equatable {
     public var both: Bool { keyboard && mouse }
     public var neither: Bool { !keyboard && !mouse }
 
-    // Read service metadata only. The two composite devices advertise overlapping
-    // HID collections, so match the primary usage as well as the product IDs.
-    public static func connected() -> Self? {
+    public static func match(_ devices: [Peripheral], keyboard: Peripheral?, mouse: Peripheral?) -> Self? {
+        guard let keyboard, keyboard.keyboard, let mouse, !mouse.keyboard, keyboard.id != mouse.id,
+            devices.filter({ $0.id == keyboard.id }).count <= 1,
+            devices.filter({ $0.id == mouse.id }).count <= 1
+        else { return nil }
+        return Self(
+            keyboard: devices.contains { $0.id == keyboard.id && $0.keyboard },
+            mouse: devices.contains { $0.id == mouse.id && !$0.keyboard })
+    }
+
+    // Only service metadata is read. Never open an input report stream.
+    public static func available() -> [Peripheral]? {
         var iterator: io_iterator_t = 0
         guard
             IOServiceGetMatchingServices(
-                kIOMainPortDefault, IOServiceMatching("IOHIDUserDevice"), &iterator
+                kIOMainPortDefault, IOServiceMatching("IOHIDDevice"), &iterator
             ) == KERN_SUCCESS
         else { return nil }
         defer { IOObjectRelease(iterator) }
-        var result = Self(keyboard: false, mouse: false)
+        var result = [Peripheral]()
         while case let service = IOIteratorNext(iterator), service != 0 {
             defer { IOObjectRelease(service) }
             func read(_ key: String) -> Any? {
                 IORegistryEntryCreateCFProperty(service, key as CFString, nil, 0)?.takeRetainedValue()
             }
             guard let transport = read("Transport") as? String, transport.hasPrefix("Bluetooth"),
-                let vendor = read("VendorID") as? Int, let product = read("ProductID") as? Int,
-                let usage = read("PrimaryUsage") as? Int
+                let usage = read("PrimaryUsage") as? Int, usage == 6 || usage == 2,
+                let product = read("Product") as? String
             else { continue }
-            switch (vendor, product, usage) {
-            case (0x3554, 0xfa07, 6): result.keyboard = true
-            case (0x32c2, 0x6621, 2): result.mouse = true
-            default: break
-            }
+            let name = product.trimmingCharacters(in: .whitespacesAndNewlines)
+            let physical = (read("PhysicalDeviceUniqueID") as? String) ?? (read("SerialNumber") as? String)
+            let model = "\(read("VendorID") as? Int ?? 0)-\(read("ProductID") as? Int ?? 0)-\(name)"
+            let identity = physical?.isEmpty == false ? physical! : model
+            let id = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
+            result.append(Peripheral(id: id, name: name, keyboard: usage == 6))
         }
-        return IOIteratorIsValid(iterator) != 0 ? result : nil
+        return IOIteratorIsValid(iterator) != 0 ? result.sorted { $0.id < $1.id } : nil
     }
 }
 
@@ -45,6 +62,7 @@ public struct BluetoothFollow: Equatable {
         case away
     }
     private var state: State = .waiting
+    private var arrival: TimeInterval?
     public init() {}
     public var ready: Bool {
         if case .ready = state { return true }
@@ -65,7 +83,33 @@ public struct BluetoothFollow: Equatable {
 
     // A radio reset usually drops both services at once. Require independent
     // departures and recheck after two seconds before requesting HDMI.
-    public mutating func update(_ pair: BluetoothPair?, at now: TimeInterval) -> InputSourceManager? {
+    public mutating func update(_ pair: BluetoothPair?, at now: TimeInterval, arrivalOnly: Bool = false)
+        -> InputSourceManager?
+    {
+        if arrivalOnly {
+            if pair == nil {
+                state = .waiting
+                arrival = nil
+                return nil
+            }
+            if pair?.neither == true { state = .away }
+            guard pair?.both == true else {
+                arrival = nil
+                return nil
+            }
+            guard expectingReturn else {
+                state = .ready
+                return nil
+            }
+            guard let since = arrival else {
+                arrival = now
+                return nil
+            }
+            guard now - since >= 2 else { return nil }
+            state = .ready
+            arrival = nil
+            return .usbC
+        }
         guard let pair else {
             if !expectingReturn { state = .waiting }
             return nil

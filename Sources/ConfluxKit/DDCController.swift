@@ -36,7 +36,8 @@ enum Frame {
         // length by searching for a coincidental XOR match in the payload.
         let length = b[1] == 0x51 ? 35 : Int(b[1] & 0x7f)
         guard (3...35).contains(length), valid(b, length: length, source: 0x51),
-            b[2] == 0xe3, Int(b[3]) * 256 + Int(b[4]) == offset else {
+            b[2] == 0xe3, Int(b[3]) * 256 + Int(b[4]) == offset
+        else {
             throw MonitorError("Invalid capabilities at offset \(offset)")
         }
         return Array(b[5..<(length + 2)])
@@ -48,6 +49,9 @@ final class DDCController {
     init(allowPairing: Bool = false) throws {
         link = try MonitorDiscovery(allowPairing: allowPairing)
     }
+    init(standardLink: MonitorDiscovery) {
+        link = standardLink
+    }
 
     private func query<T>(
         _ payload: [UInt8], source: UInt8, count: Int,
@@ -58,8 +62,10 @@ final class DDCController {
             usleep(attempt == 0 ? 220_000 : 480_000)
             do {
                 try link.send(request, source: source)
-                usleep(12_000)
-                try link.send(request, source: source)
+                if link.standardID == nil {
+                    usleep(12_000)
+                    try link.send(request, source: source)
+                }
                 usleep(50_000)
                 return try parse(link.read(count: count, source: source))
             } catch let rejection as FeatureRejected {
@@ -84,8 +90,8 @@ final class DDCController {
             }
             data += part.prefix { $0 != 0 }
             if part.isEmpty || part.contains(0) {
-                guard let text = String(bytes: data, encoding: .ascii), text.hasPrefix("(prot("),
-                    text.hasSuffix("))")
+                guard let text = String(bytes: data, encoding: .ascii), text.hasPrefix("("),
+                    text.hasSuffix(")")
                 else { throw MonitorError("Incomplete capabilities") }
                 return text
             }
@@ -94,6 +100,7 @@ final class DDCController {
     }
 
     func write(_ command: VerifiedCommand) throws {
+        guard link.standardID == nil else { throw MonitorError("LG commands blocked on standard display.") }
         let frame = try command.frame()
         usleep(220_000)
         // One absolute operation, two identical transport frames. No retry on failure.
