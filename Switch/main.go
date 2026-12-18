@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -54,7 +55,7 @@ func load() (Profile, error) {
 	}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return p, errors.New("Choose Set Up Devices and Monitor or Set Up Monitor Only to get started.")
+		return p, errors.New("Choose a setup option to get started.")
 	}
 	if err != nil {
 		return p, fmt.Errorf("cannot open saved setup: %w", err)
@@ -93,16 +94,37 @@ func save(p Profile) error {
 
 const missingDisplay = "No compatible display. Enable DDC/CI, wake the screen and check the cable. For the LG 34U640B, use Conflux on Mac."
 
-func setup(hw hardware, manual bool) error {
+func setup(hw hardware, mode string, wait func(time.Duration)) error {
+	manual := mode == "setup --manual"
+	usb := mode == "setup --usb"
+	add := mode == "setup --second"
+	var primary Profile
+	if add {
+		var err error
+		primary, err = load()
+		if err != nil {
+			return err
+		}
+		if primary.Other == 0 {
+			return errors.New("adding a second monitor requires a two-way setup")
+		}
+		manual = true
+	}
 	fmt.Println("Show this computer full screen and wake the other computer.")
-	if !manual {
+	if !manual && !usb {
 		fmt.Println("Connect your Bluetooth keyboard and mouse here before continuing.")
 	}
 	displays, err := hw.screens()
 	if err != nil {
 		return err
 	}
-	if len(displays) == 0 {
+	if add {
+		displays = slices.DeleteFunc(displays, func(s Screen) bool { return s.ID == primary.Screen.ID })
+		if len(displays) == 0 {
+			return errors.New("no distinct second monitor detected")
+		}
+		fmt.Println("Choose the same second computer as on your first monitor. This replaces any saved second monitor.")
+	} else if len(displays) == 0 {
 		return errors.New(missingDisplay)
 	}
 	var names []string
@@ -119,8 +141,17 @@ func setup(hw hardware, manual bool) error {
 		return err
 	}
 	p.Home = r.Current
-	mode := 0
-	if !manual {
+	arrival := 0
+	if usb {
+		p.USB, err = setupUSB(hw, wait)
+		if err != nil {
+			return err
+		}
+		arrival, err = choose("How should switching work?", []string{"Two Computers — switch both ways from here", "Arrival Mode — switch only when the USB group arrives here"})
+		if err != nil {
+			return err
+		}
+	} else if !manual {
 		devices, err := hw.devices()
 		if err != nil {
 			return fmt.Errorf("%w. For shortcuts without Bluetooth, choose Set Up Monitor Only", err)
@@ -147,7 +178,7 @@ func setup(hw hardware, manual bool) error {
 		if !p.valid() {
 			return errors.New("choose two distinct devices with stable identities")
 		}
-		mode, err = choose("How should switching work?", []string{
+		arrival, err = choose("How should switching work?", []string{
 			"Two Computers — switch both ways from here",
 			"Arrival Mode — switch only when both devices arrive here",
 		})
@@ -172,7 +203,7 @@ func setup(hw hardware, manual bool) error {
 		return err
 	}
 	target := others[n]
-	if mode == 0 {
+	if arrival == 0 {
 		p.Other = target
 	}
 	fmt.Printf("\nTest %s → %s → %s.\n", label(p.Home), label(target), label(p.Home))
@@ -182,7 +213,7 @@ func setup(hw hardware, manual bool) error {
 	if err != nil || answer != "TEST" {
 		return errors.New("setup canceled without a write")
 	}
-	if err = roundTrip(hw, p, target, time.Sleep); err != nil {
+	if err = roundTrip(hw, p, target, wait); err != nil {
 		return fmt.Errorf("%w. Restore this computer with the monitor controls. No new profile saved", err)
 	}
 	answer, err = prompt("Did the other picture appear and this one return? Type YES to save.")
@@ -190,6 +221,14 @@ func setup(hw hardware, manual bool) error {
 		return errors.New("no new profile saved")
 	}
 	p.Verified = true
+	if add {
+		primary.Second = &SecondRoute{p.Screen, p.Home, p.Other, true}
+		if err = save(primary); err != nil {
+			return err
+		}
+		fmt.Println("Saved. Home and Other now apply to both monitors. Choose Mixed to split the desk.")
+		return nil
+	}
 	if err = save(p); err != nil {
 		return err
 	}
@@ -211,7 +250,7 @@ func roundTrip(hw hardware, p Profile, target int, wait func(time.Duration)) err
 	return change(hw, p.Screen.ID, target, p.Home, wait)
 }
 
-const usage = "conflux-switch [scan | setup [--manual] | status | watch [--shortcuts] | shortcuts | home | other]"
+const usage = "conflux-switch [scan | report | setup [--manual | --usb | --second] | status | tray | watch [--shortcuts] | shortcuts | home | other | mixed | reverse-mixed]"
 
 // An OS lock is released even when a terminal closes or the process crashes.
 func acquire(name string) (*os.File, error) {
@@ -229,6 +268,9 @@ func acquire(name string) (*os.File, error) {
 	}
 	if err = lockFile(file); err != nil {
 		file.Close()
+		if name == "tray" {
+			return nil, errors.New("Conflux tray already running")
+		}
 		if name == "session" {
 			return nil, errors.New("another Conflux session is active. Stop it with Ctrl+C before starting setup or another listener")
 		}
@@ -238,8 +280,11 @@ func acquire(name string) (*os.File, error) {
 }
 
 func action(hw hardware, cmd string) error {
+	if cmd == "tray" {
+		return runTray(hw)
+	}
 	listener := cmd == "watch" || cmd == "shortcuts" || cmd == "watch --shortcuts"
-	if listener || cmd == "setup" || cmd == "setup --manual" {
+	if listener || cmd == "setup" || strings.HasPrefix(cmd, "setup --") {
 		session, err := acquire("session")
 		if err != nil {
 			return err
@@ -254,8 +299,11 @@ func action(hw hardware, cmd string) error {
 		defer transaction.Close()
 	}
 	switch cmd {
-	case "setup", "setup --manual":
-		return setup(hw, cmd == "setup --manual")
+	case "setup", "setup --manual", "setup --usb", "setup --second":
+		return setup(hw, cmd, time.Sleep)
+	case "report":
+		p, _ := load()
+		return report(hw, p, os.Stdout)
 	case "scan":
 		displays, err := hw.screens()
 		if err != nil {
@@ -281,7 +329,8 @@ func action(hw hardware, cmd string) error {
 		}
 		d, err := hw.devices()
 		if err != nil {
-			return fmt.Errorf("Bluetooth unavailable: %w. Set Up Monitor Only works without Bluetooth", err)
+			fmt.Println("Bluetooth unavailable •", err, "• USB Switch Follow and monitor-only setup work without Bluetooth.")
+			return nil
 		}
 		if len(d) < 2 {
 			fmt.Println("Bluetooth Follow needs two connected devices. For manual control choose Set Up Monitor Only.")
@@ -290,7 +339,7 @@ func action(hw hardware, cmd string) error {
 			fmt.Println("Connected:", clean(v.Name))
 		}
 		return nil
-	case "watch", "home", "other", "status", "shortcuts", "watch --shortcuts":
+	case "watch", "home", "other", "mixed", "reverse-mixed", "status", "shortcuts", "watch --shortcuts":
 		p, err := load()
 		if err != nil {
 			return err
@@ -298,13 +347,8 @@ func action(hw hardware, cmd string) error {
 		switch cmd {
 		case "watch", "shortcuts", "watch --shortcuts":
 			return listen(hw, p, cmd != "shortcuts", cmd != "watch")
-		case "home":
-			return request(hw, p, p.Home, time.Sleep)
-		case "other":
-			if p.Other == 0 {
-				return errors.New("Arrival Mode only selects this computer")
-			}
-			return request(hw, p, p.Other, time.Sleep)
+		case "home", "other", "mixed", "reverse-mixed":
+			return applyPreset(hw, p, cmd, time.Sleep)
 		default:
 			fmt.Println("Monitor:", clean(p.Screen.Name), "• local:", label(p.Home))
 			if p.Other > 0 {
@@ -312,7 +356,18 @@ func action(hw hardware, cmd string) error {
 			} else {
 				fmt.Println("Arrival Mode")
 			}
-			if !p.Manual {
+			if p.Second != nil {
+				q := p.Second
+				fmt.Println("Second monitor:", clean(q.Screen.Name), "• local:", label(q.Home), "• other:", label(q.Other))
+				r, _, e := snapshot(hw, q.Screen.ID)
+				if e != nil {
+					return e
+				}
+				fmt.Println("Second monitor reports", label(r.Current))
+			}
+			if len(p.USB) > 0 {
+				fmt.Println("USB Switch Follow • learned devices", len(p.USB))
+			} else if !p.Manual {
 				fmt.Println("Devices:", clean(p.Keyboard.Name), "/", clean(p.Mouse.Name))
 			}
 			r, _, err := snapshot(hw, p.Screen.ID)
@@ -332,7 +387,7 @@ func menu(hw hardware) {
 		fmt.Println(usage)
 		return
 	}
-	if len(args) == 2 && ((args[0] == "watch" && args[1] == "--shortcuts") || (args[0] == "setup" && args[1] == "--manual")) {
+	if len(args) == 2 && ((args[0] == "watch" && args[1] == "--shortcuts") || (args[0] == "setup" && slices.Contains([]string{"--manual", "--usb", "--second"}, args[1]))) {
 		args = []string{strings.Join(args, " ")}
 	}
 	if len(args) > 0 {
@@ -358,7 +413,11 @@ func menu(hw hardware) {
 			return
 		}
 		if commands[n] == "shortcuts" && !p.Manual {
-			option, e := choose("Keyboard Shortcuts", []string{"Shortcuts Only", "Shortcuts + Bluetooth Follow"})
+			follow := "Bluetooth Follow"
+			if len(p.USB) > 0 {
+				follow = "USB Switch Follow"
+			}
+			option, e := choose("Keyboard Shortcuts", []string{"Shortcuts Only", "Shortcuts + " + follow})
 			if e != nil {
 				continue
 			}
@@ -381,7 +440,13 @@ func menuOptions(p Profile) (labels, commands []string) {
 		add("This Computer", "home")
 		if p.Other != 0 {
 			add("Other Computer", "other")
+			if p.Second != nil {
+				add("Mixed — This Computer on Screen 1", "mixed")
+				add("Reverse Mixed — This Computer on Screen 2", "reverse-mixed")
+			}
+			add("Set Up Second Monitor", "setup --second")
 		}
+		add("Show Tray Menu", "tray")
 		add("Keyboard Shortcuts", "shortcuts")
 		if !p.Manual {
 			add("Follow Devices", "watch")
@@ -389,7 +454,9 @@ func menuOptions(p Profile) (labels, commands []string) {
 		add("View Setup", "status")
 	}
 	add("Check Compatibility (Read Only)", "scan")
+	add("Compatibility Report (Read Only)", "report")
 	add("Set Up Devices and Monitor", "setup")
+	add("Set Up USB Switch", "setup --usb")
 	add("Set Up Monitor Only", "setup --manual")
 	add("Quit", "quit")
 	return

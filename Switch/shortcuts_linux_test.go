@@ -41,7 +41,8 @@ func (p mockPortal) BindShortcuts(session dbus.ObjectPath, keys []portalKey, par
 	return path, nil
 }
 
-func TestDesktopPortal(t *testing.T) {
+func testSessionBus(t *testing.T) *dbus.Conn {
+	t.Helper()
 	if _, err := exec.LookPath("dbus-daemon"); err != nil {
 		t.Skip("needs dbus-daemon")
 	}
@@ -53,7 +54,7 @@ func TestDesktopPortal(t *testing.T) {
 	if err = cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { cmd.Process.Kill(); cmd.Wait() }()
+	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
 	address, err := bufio.NewReader(out).ReadString('\n')
 	if err != nil {
 		t.Fatal(err)
@@ -63,8 +64,13 @@ func TestDesktopPortal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer bus.Close()
-	if _, err = bus.RequestName(portalName, 0); err != nil {
+	t.Cleanup(func() { bus.Close() })
+	return bus
+}
+
+func TestDesktopPortal(t *testing.T) {
+	bus := testSessionBus(t)
+	if _, err := bus.RequestName(portalName, 0); err != nil {
 		t.Fatal(err)
 	}
 	for _, deny := range []bool{true, false} {

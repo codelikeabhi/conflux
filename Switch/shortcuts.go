@@ -58,7 +58,7 @@ func shortcutInput(p Profile, id string) int {
 
 func listen(hw hardware, p Profile, follow, keys bool) error {
 	if follow && p.Manual {
-		return errors.New("choose Set Up Devices and Monitor to enable Bluetooth Follow")
+		return errors.New("choose Bluetooth or USB switch setup to enable device following")
 	}
 	var events chan string
 	var stopped chan error
@@ -80,33 +80,45 @@ func listen(hw hardware, p Profile, follow, keys bool) error {
 	fmt.Println("Keep this window open. Ctrl+C stops switching.")
 	var next <-chan time.Time
 	if follow {
-		fmt.Println("Following devices. Switch them about five seconds apart.")
+		if len(p.USB) > 0 {
+			fmt.Println("Following the USB switch. Wait for USB here or USB away before pressing its button.")
+		} else {
+			fmt.Println("Following devices. Switch them about five seconds apart.")
+		}
 		next = time.After(0)
 	}
 	if p.Other == 0 {
 		fmt.Println("Arrival Mode selects this input only.")
 	}
 	var f follower
+	var usb usbFollower
 	var last string
 	for {
 		var target int
+		var active hardware = hw
 		select {
 		case err := <-stopped:
 			return err
 		case id := <-events:
 			target = shortcutInput(p, id)
 		case <-next:
-			devices, err := hw.devices()
-			state, matchErr := p.seen(devices)
-			if err == nil {
-				err = matchErr
-			}
-			status := []string{"Both away", "Only keyboard here", "Only mouse here", "Both here"}[state]
-			if err != nil {
-				f = follower{}
-				status = "Paused: " + err.Error()
+			var status string
+			if len(p.USB) > 0 {
+				target, status = usb.poll(hw, p, time.Now())
+				active = usbGuard{hw, p, usb}
 			} else {
-				target = f.step(p, state, time.Now())
+				devices, err := hw.devices()
+				state, matchErr := p.seen(devices)
+				if err == nil {
+					err = matchErr
+				}
+				status = []string{"Both away", "Only keyboard here", "Only mouse here", "Both here"}[state]
+				if err != nil {
+					f = follower{}
+					status = "Paused: " + err.Error()
+				} else {
+					target = f.step(p, state, time.Now().Round(0))
+				}
 			}
 			if status != last {
 				fmt.Println(status)
@@ -123,15 +135,22 @@ func listen(hw hardware, p Profile, follow, keys bool) error {
 			fmt.Println(err)
 			continue
 		}
-		err = request(hw, p, target, time.Sleep)
+		preset := "home"
+		if target == p.Other {
+			preset = "other"
+		}
+		err = applyPreset(active, p, preset, time.Sleep)
 		transaction.Close()
 		if err != nil {
-			return fmt.Errorf("%w. Switching stopped. Recover with the monitor's Input menu", err)
+			return err
 		}
-		fmt.Println("Monitor reports", label(target))
+
 		// Preserve a return that happened during a slow DDC readback.
+		if usb.stable == usbAway && target == p.Other {
+			usb.last = time.Now().Round(0)
+		}
 		if !f.last.IsZero() {
-			f.last = time.Now()
+			f.last = time.Now().Round(0)
 		}
 	}
 }

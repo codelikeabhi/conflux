@@ -35,6 +35,13 @@ type Profile struct {
 	Home, Other     int // Other == 0 means claim this input only on arrival
 	Verified        bool
 	Manual          bool
+	USB             []string     `json:",omitempty"`
+	Second          *SecondRoute `json:",omitempty"`
+}
+type SecondRoute struct {
+	Screen      Screen
+	Home, Other int
+	Verified    bool
 }
 
 func digest(v string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(v))) }
@@ -189,6 +196,15 @@ func (p Profile) valid() bool {
 	if p.Screen.ID == "" || p.Home < 1 || p.Home > 254 || p.Other < 0 || p.Other > 254 || p.Home == p.Other {
 		return false
 	}
+	if p.Second != nil {
+		q := p.Second
+		if !q.Verified || q.Screen.ID == p.Screen.ID || !q.route().valid() || p.Other == 0 {
+			return false
+		}
+	}
+	if len(p.USB) != 0 {
+		return !p.Manual && p.Keyboard.ID == "" && p.Mouse.ID == "" && validUSB(p.USB)
+	}
 	if p.Manual {
 		return p.Other != 0 && p.Keyboard.ID == "" && p.Mouse.ID == ""
 	}
@@ -227,24 +243,32 @@ func change(hw hardware, id string, from, to int, wait func(time.Duration)) erro
 	return nil
 }
 
-func request(hw hardware, p Profile, to int, wait func(time.Duration)) error {
+func checkRoute(hw hardware, p Profile, to int) (int, error) {
 	if !p.valid() || !p.Verified || to == 0 || (to != p.Home && to != p.Other) {
-		return errors.New("no verified route for this input")
+		return 0, errors.New("no verified route for this input")
 	}
 	r, ports, err := snapshot(hw, p.Screen.ID)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if !slices.Contains(ports, p.Home) || (p.Other != 0 && !slices.Contains(ports, p.Other)) {
-		return errors.New("monitor inputs changed, run setup again")
+		return 0, errors.New("monitor inputs changed, run setup again")
 	}
 	if r.Current == to {
-		return nil
+		return to, nil
 	}
 	if p.Other != 0 && r.Current != p.Home && r.Current != p.Other {
-		return errors.New("unmapped input active, leaving it alone")
+		return 0, errors.New("unmapped input active, leaving it alone")
 	}
-	return change(hw, p.Screen.ID, r.Current, to, wait)
+	return r.Current, nil
+}
+
+func request(hw hardware, p Profile, to int, wait func(time.Duration)) error {
+	from, err := checkRoute(hw, p, to)
+	if err != nil || from == to {
+		return err
+	}
+	return change(hw, p.Screen.ID, from, to, wait)
 }
 
 type presence uint8

@@ -7,10 +7,10 @@ section: utils
 priority: optional
 maintainer: Conflux contributors <codelikeabhi@users.noreply.github.com>
 homepage: https://github.com/codelikeabhi/conflux
-license: NOASSERTION
+license: Apache-2.0
 description: |
-  Switch monitor inputs with a Bluetooth keyboard and mouse
-  Conflux Switch follows two selected devices and selects a verified
+  Switch monitor inputs with Bluetooth devices or a USB switch
+  Conflux Switch follows the devices you choose and selects a verified
   DDC/CI monitor input. Includes a terminal menu and command-line controls.
 depends:
   - bluez
@@ -38,3 +38,5 @@ contents:
     dst: /usr/share/pixmaps/conflux-switch.png
   - src: Packaging/Notices.txt
     dst: /usr/share/licenses/conflux-switch/Notices.txt
+  - src: LICENSE
+    dst: /usr/share/licenses/conflux-switch/LICENSE

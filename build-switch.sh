@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export CGO_ENABLED=0 VERSION=1.5.0
+export CGO_ENABLED=0 VERSION=1.6.0
 case "${1:-}" in
     --packages) command -v nfpm >/dev/null || { echo "Install nFPM to build Linux packages." >&2; exit 1; } ;;
     "") ;;
@@ -23,10 +23,10 @@ for os in windows linux; do
         archive="Conflux-$VERSION-$os-$label"
         mkdir -p "$dest"
         (cd Switch; GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags '-s -w' -o "../$dest/$file" .)
-        cp Docs/Setup.md Packaging/Notices.txt "$dest/"
-        (cd "$dest"; zip -qX - "$file" Setup.md Notices.txt > "../../$archive.zip")
+        cp Docs/Setup.md Packaging/Notices.txt LICENSE "$dest/"
+        (cd "$dest"; zip -qX - "$file" Setup.md Notices.txt LICENSE > "../../$archive.zip")
         if [[ "$os" == linux ]]; then
-            COPYFILE_DISABLE=1 tar "${owner[@]}" -czf "dist/$archive.tar.gz" -C "$dest" "$file" Setup.md Notices.txt
+            COPYFILE_DISABLE=1 tar "${owner[@]}" -czf "dist/$archive.tar.gz" -C "$dest" "$file" Setup.md Notices.txt LICENSE
             if [[ "${1:-}" == --packages ]]; then
                 # nFPM expands version and arch variables, but treats src as a literal path.
                 sed "s|@BINARY@|$dest/$file|" Packaging/nfpm.yaml > "dist/portable/nfpm-$arch.yaml"

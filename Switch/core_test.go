@@ -11,7 +11,7 @@ import (
 
 const caps = "(prot(monitor)model(any 60(aa))vcp(10 12 60(0f 11 12) D6(01 04)))"
 
-var profile = Profile{Screen{"display", "Test display"}, Device{"key", "Keyboard"}, Device{"mouse", "Mouse"}, 15, 17, true, false}
+var profile = Profile{Screen: Screen{"display", "Test display"}, Keyboard: Device{"key", "Keyboard"}, Mouse: Device{"mouse", "Mouse"}, Home: 15, Other: 17, Verified: true}
 
 type fake struct {
 	current     int
@@ -141,14 +141,14 @@ func TestSetupCancellation(t *testing.T) {
 	defer func() { reader = old }()
 	reader = bufio.NewReader(strings.NewReader("1\n1\n1\n1\n1\nNO\n"))
 	f := &fake{current: 15}
-	if setup(f, false) == nil || len(f.writes) != 0 {
+	if setup(f, "setup", skip) == nil || len(f.writes) != 0 {
 		t.Fatal("unexpected setup write")
 	}
 }
 
 func TestSetupMenus(t *testing.T) {
 	_, first := menuOptions(Profile{})
-	if !slices.Equal(first, []string{"scan", "setup", "setup --manual", "quit"}) {
+	if !slices.Equal(first, []string{"scan", "report", "setup", "setup --usb", "setup --manual", "quit"}) {
 		t.Fatal(first)
 	}
 	p := profile
