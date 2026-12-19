@@ -46,15 +46,22 @@ def check(test, message):
         raise AssertionError(message)
 
 
-def trip(receiver, sender, approve):
-    expected_ip = docker("inspect", "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", receiver)
+def trip(receiver, sender, approve, reverse=False):
+    host, joiner = (sender, receiver) if reverse else (receiver, sender)
+    expected_ip = docker("inspect", "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", host)
     docker("exec", sender, "sh", "-c", f"head -c 987654 /dev/urandom > {ITEM}")
     digest = docker("exec", sender, "sha256sum", ITEM)
-    receive = transfer(receiver, "receive", "/tmp")
-    until(receive, re.compile(rb"Ctrl\+C to cancel"))
-    found = docker("exec", sender, "/conflux-switch", "nearby", "transfer")
+    listener = transfer(sender, "offer", ITEM) if reverse else transfer(receiver, "receive", "/tmp")
+    until(listener, re.compile(rb"Ctrl\+C to cancel"))
+    kind = "offer" if reverse else "transfer"
+    found = docker("exec", joiner, "/conflux-switch", "nearby", kind, *([expected_ip] if reverse else []))
     check(found == expected_ip, "Discovery returned the wrong address")
-    send = transfer(sender, "send", found, ITEM)
+    if reverse:
+        send = listener
+        receive = transfer(receiver, "fetch", found, "/tmp")
+    else:
+        receive = listener
+        send = transfer(sender, "send", found, ITEM)
     sender_code = CODE.search(until(send, re.compile(b"Type MATCH")))[0]
     receiver_code = CODE.search(until(receive, CODE))[0]
     check(sender_code == receiver_code, "The two TLS comparison codes differ")
@@ -70,7 +77,7 @@ def trip(receiver, sender, approve):
         check(docker("exec", receiver, "sha256sum", ITEM) == digest, "Content mismatch")
     else:
         docker("exec", receiver, "test", "!", "-e", ITEM)
-    print("PASS", "Approved file, SHA-256 verified" if approve else "Receiver declined, no file published")
+    print("PASS", kind, "Approved file, SHA-256 verified" if approve else "Receiver declined, no file published")
 
 
 def main():
@@ -89,11 +96,13 @@ def main():
             docker("run", "--pull=never", "-d", "--network", network, "--name", name,
                    "-v", f"{binary}:/conflux-switch:ro", options.image, "sleep", "180")
             stack.callback(docker, "rm", "-f", name)
-        trip(*hosts, False)
-        trip(*hosts, True)
-        # Swap the roles. The original source no longer needs its local sample.
-        docker("exec", hosts[1], "unlink", ITEM)
-        trip(*reversed(hosts), True)
+        for reverse in (False, True):
+            trip(*hosts, False, reverse)
+            trip(*hosts, True, reverse)
+            # Swap the roles. The original source no longer needs its local sample.
+            docker("exec", hosts[1], "unlink", ITEM)
+            trip(*reversed(hosts), True, reverse)
+            docker("exec", hosts[0], "unlink", ITEM)
 
 
 if __name__ == "__main__":

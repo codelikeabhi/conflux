@@ -431,8 +431,8 @@ func menu(hw hardware) {
 		fmt.Println(usage)
 		fmt.Println(updateUsage)
 		fmt.Println("conflux-switch slots | diagnostics | compatibility [QUERY] | recover [1 | 2 | all] | handback 1 | 2")
-		fmt.Println("conflux-switch nearby pair | temporary | transfer")
-		fmt.Println("conflux-switch transfer receive [FOLDER] | send HOST FILE | text HOST")
+		fmt.Println("conflux-switch nearby pair | temporary | transfer [KNOWN_IP] | offer [KNOWN_IP]")
+		fmt.Println(transferUsage)
 		if _, ok := hw.(interface{ receivePointer([]string) error }); ok {
 			fmt.Println("conflux-switch clipboard [host | pair HOST | temporary [HOST] | address HOST | status | pause | resume | forget]")
 			fmt.Println("conflux-switch send-pointer [--switch]  Share the mouse, optionally follow a verified route")

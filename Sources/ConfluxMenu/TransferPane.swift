@@ -33,29 +33,50 @@ private final class MenuTransfer {
 
 struct TransferPane: View {
     @ObservedObject private var session = MenuTransfer.shared.session
-    @State private var address = ""
-    @State private var sendingFile: Bool?
+    private enum Action: String {
+        case receive = "Receive"
+        case file = "Send a File"
+        case text = "Send Clipboard Once"
+        var symbol: String {
+            switch self {
+            case .receive: return "arrow.down.circle"
+            case .file: return "square.and.arrow.up"
+            case .text: return "doc.on.clipboard"
+            }
+        }
+    }
+
+    private let savedHost: String?
+    @State private var joining: Bool
+    @State private var address: String
+    @State private var action: Action?
+
+    init(savedHost: String?) {
+        self.savedHost = savedHost
+        _joining = State(initialValue: savedHost != nil)
+        _address = State(initialValue: savedHost ?? "")
+    }
+
     private var host: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             switch session.stage {
             case .idle:
-                if let file = sendingFile {
-                    Label(
-                        file ? "Send a File" : "Send Clipboard Once",
-                        systemImage: file ? "doc" : "doc.on.clipboard"
-                    ).font(.headline)
-                    Text("Choose Receive on the other computer first.").font(.callout)
-                    NearbyHosts(kind: .transfer, address: $address)
+                if let action {
+                    Label(action.rawValue, systemImage: action.symbol).font(.headline)
+                    Text(action == .receive ? "Start sending on the host." : "Choose Receive on the host.")
+                    NearbyHosts(kind: action == .receive ? .offer : .transfer,
+                        address: $address, hint: savedHost)
                     TextField("Hostname or IP Address", text: $address)
                         .textFieldStyle(.plain).padding(9)
                         .background(.quaternary, in: RoundedRectangle(cornerRadius: PanelButton.radius))
                     HStack {
-                        Button("Back") { sendingFile = nil }
+                        Button("Back") { self.action = nil }
+                            .buttonStyle(PanelButton(tile: true, padded: true))
                         Spacer()
-                        Button(file ? "Choose File…" : "Review Text Size") {
-                            if file { selectFile(host) } else { session.sendClipboard(to: host) }
+                        Button(action == .file ? "Choose File…" : "Connect") {
+                            start(action, host: host)
                         }
                         .buttonStyle(
                             PanelButton(selected: ClipboardSync.validHost(host), tile: true, padded: true)
@@ -63,23 +84,36 @@ struct TransferPane: View {
                         .disabled(!ClipboardSync.validHost(host))
                     }
                 } else {
-                    Text("Start on the receiving computer.").font(.headline)
-                    row("Receive", "arrow.down.circle") { session.receive() }
-                    row("Send a File", "square.and.arrow.up") { sendingFile = true }
-                    row("Send Clipboard Once", "doc.on.clipboard") { sendingFile = false }
-                    Text("Each transfer needs approval on both screens.").font(.callout)
+                    HStack(spacing: 3) {
+                        ForEach([false, true], id: \.self) { join in
+                            Button { joining = join } label: {
+                                Text(join ? "Join a Host" : "Host Here")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .frame(maxWidth: .infinity, minHeight: 30)
+                            }
+                            .buttonStyle(PanelButton(selected: joining == join))
+                            .accessibilityAddTraits(joining == join ? .isSelected : [])
+                        }
+                    }.padding(3).background(Color.primary.opacity(0.075),
+                        in: RoundedRectangle(cornerRadius: PanelButton.radius + 3, style: .continuous))
+                    Text(joining ? "Start Host Here on the other computer." : "Choose Join a Host on the other computer.")
+                        .font(.callout)
+                    row(.receive)
+                    row(.file)
+                    row(.text)
                 }
             case .connecting:
                 Label("Connecting…", systemImage: "network")
                 cancel
             case .listening:
-                Label("Ready to Receive", systemImage: "arrow.down.circle").font(.headline)
-                Text("Select this address on the sender within 3 minutes.")
+                Label(session.receiving ? "Ready to Receive" : "Ready to Send",
+                    systemImage: session.receiving ? "arrow.down.circle" : "arrow.up.circle").font(.headline)
+                Text("Choose Join a Host on the other computer within 3 minutes.")
                 Text(localAddress).font(.system(size: 18, weight: .medium, design: .monospaced))
                     .textSelection(.enabled)
                     .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).padding(.vertical, 10)
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: PanelButton.radius))
-                Text("Review the name and size before accepting.")
+                Text(session.receiving ? "Choose what to send there." : "Choose Receive there.")
                 cancel
             case .compare, .approve:
                 Text("Compare All Six Groups").font(.headline)
@@ -133,20 +167,30 @@ struct TransferPane: View {
     }
 
     private func reset() {
-        sendingFile = nil
-        address = ""
+        action = nil
+        address = savedHost ?? ""
         session.cancel()
     }
     private var cancel: some View {
         Button("Cancel") { reset() }.buttonStyle(PanelButton(tile: true, padded: true))
     }
 
-    private func row(_ name: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func start(_ selected: Action, host: String?) {
+        switch selected {
+        case .receive: session.receive(from: host)
+        case .file: selectFile(host)
+        case .text: session.sendClipboard(to: host)
+        }
+    }
+
+    private func row(_ selected: Action) -> some View {
+        Button {
+            if joining { action = selected } else { start(selected, host: nil) }
+        } label: {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(Color.accentColor).frame(
+                Image(systemName: selected.symbol).font(.system(size: 17)).foregroundStyle(Color.accentColor).frame(
                     width: 21)
-                Text(name).fontWeight(.medium)
+                Text(selected.rawValue).fontWeight(.medium)
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption)
             }.padding(.horizontal, 12).frame(height: 41)
@@ -165,7 +209,7 @@ struct TransferPane: View {
         return panel
     }
 
-    private func selectFile(_ host: String) {
+    private func selectFile(_ host: String?) {
         let panel = Self.filePanel()
         panel.begin { [session] result in
             if result == .OK, let file = panel.url { session.sendFile(file, to: host) }

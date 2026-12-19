@@ -18,8 +18,8 @@ import (
 	"unicode/utf8"
 )
 
-// XFR1 is a one-item connection. It does not use any clipboard pairing,
-// long-lived identity, saved address or background service.
+// Each transfer uses fresh identities and approvals. A saved clipboard host
+// is only a UI suggestion and never grants access to the transfer.
 const transferPort = "24803"
 const transferMax = 256 << 20
 const transferNameMax = 128
@@ -99,6 +99,46 @@ func transferToken(c io.Reader, want string) error {
 	return nil
 }
 
+const transferUsage = "conflux-switch transfer receive [FOLDER] | send HOST FILE | text HOST | offer FILE | offer-text | fetch HOST [FOLDER]"
+
+// An empty host listens. An empty path on a sender specifically means text,
+// so reject empty file arguments instead of silently reading the clipboard.
+type transferRequest struct {
+	receiving bool
+	host      string
+	path      string
+}
+
+func parseTransfer(args []string) (transferRequest, error) {
+	var req transferRequest
+	if len(args) == 0 {
+		return req, errors.New(transferUsage)
+	}
+	switch args[0] {
+	case "receive", "fetch":
+		req.receiving = true
+	case "send", "text", "offer", "offer-text":
+	default:
+		return req, errors.New(transferUsage)
+	}
+	rest := args[1:]
+	if args[0] == "fetch" || args[0] == "send" || args[0] == "text" {
+		if len(rest) == 0 || !validHost(rest[0]) {
+			return req, errors.New("enter the host address without a port")
+		}
+		req.host, rest = rest[0], rest[1:]
+	}
+	if args[0] == "offer" || args[0] == "send" || req.receiving && len(rest) > 0 {
+		if len(rest) != 1 || rest[0] == "" {
+			return req, errors.New(transferUsage)
+		}
+		req.path = rest[0]
+	} else if len(rest) != 0 {
+		return req, errors.New(transferUsage)
+	}
+	return req, nil
+}
+
 type transferLink struct {
 	*tls.Conn
 	code string
@@ -109,18 +149,27 @@ func transferVerify(c *tls.Conn, own string, receiving bool) (*transferLink, err
 	if len(chain) == 0 {
 		return nil, errors.New("missing transfer certificate")
 	}
-	host, client := own, fmt.Sprintf("%X", sha256.Sum256(chain[0].Raw))
-	if host == client {
+	receiver, sender := own, fmt.Sprintf("%X", sha256.Sum256(chain[0].Raw))
+	if receiver == sender {
 		return nil, errors.New("duplicate transfer certificate")
 	}
 	if !receiving {
-		host, client = client, host
+		receiver, sender = sender, receiver
 	}
-	sum := sha256.Sum256([]byte("Conflux Transfer 1|" + host + "|" + client))
+	sum := sha256.Sum256([]byte("Conflux Transfer 1|" + receiver + "|" + sender))
 	return &transferLink{c, grouped(fmt.Sprintf("%X", sum[:12]))}, nil
 }
 
-func transferAccept(ctx context.Context, l net.Listener) (*transferLink, error) {
+// Only the joining peer speaks first. Require complementary roles before
+// either side prompts for approval. XFR1 retains receiver-host compatibility.
+func transferOpener(joinerReceives bool) string {
+	if joinerReceives {
+		return "GET1"
+	}
+	return "XFR1"
+}
+
+func transferAccept(ctx context.Context, l net.Listener, receiving bool) (*transferLink, error) {
 	defer l.Close()
 	cert, own, err := makeHostIdentity(time.Hour)
 	if err != nil {
@@ -133,9 +182,9 @@ func transferAccept(ctx context.Context, l net.Listener) (*transferLink, error) 
 	closeOnCancel := context.AfterFunc(ctx, func() { c.Close() })
 	defer closeOnCancel()
 	c.SetDeadline(time.Now().Add(8 * time.Second))
-	link, err := transferVerify(c, own, true)
+	link, err := transferVerify(c, own, receiving)
 	if err == nil {
-		err = transferToken(c, "XFR1")
+		err = transferToken(c, transferOpener(!receiving))
 	}
 	if err == nil {
 		_, err = c.Write([]byte("RDY1"))
@@ -148,9 +197,9 @@ func transferAccept(ctx context.Context, l net.Listener) (*transferLink, error) 
 	return link, nil
 }
 
-func transferDial(ctx context.Context, host, port string) (*transferLink, error) {
+func transferDial(ctx context.Context, host, port string, receiving bool) (*transferLink, error) {
 	if !validHost(host) {
-		return nil, errors.New("enter the receiver's local IP address or hostname without a port")
+		return nil, errors.New("enter the host's local IP address or hostname without a port")
 	}
 	cert, own, err := newIdentity()
 	if err != nil {
@@ -164,7 +213,7 @@ func transferDial(ctx context.Context, host, port string) (*transferLink, error)
 	}
 	if !localPeer(raw.RemoteAddr()) {
 		raw.Close()
-		return nil, errors.New("choose a receiver on this local network")
+		return nil, errors.New("choose a host on this local network")
 	}
 	// The user authenticates this exact TLS connection with its two-leaf
 	// comparison code before sending the name, length or payload.
@@ -175,9 +224,9 @@ func transferDial(ctx context.Context, host, port string) (*transferLink, error)
 		c.Close()
 		return nil, err
 	}
-	link, err := transferVerify(c, own, false)
+	link, err := transferVerify(c, own, receiving)
 	if err == nil {
-		_, err = c.Write([]byte("XFR1"))
+		_, err = c.Write([]byte(transferOpener(receiving)))
 	}
 	if err == nil {
 		err = transferToken(c, "RDY1")

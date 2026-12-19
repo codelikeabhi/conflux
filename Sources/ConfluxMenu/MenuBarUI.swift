@@ -510,7 +510,7 @@ struct MenuBarUI: View {
             DevicesPane(devices: model.devices, busy: model.busy, mode: mode, standard: model.standard)
         case .help: help
         case .tips: monitorTips
-        case .transfer: TransferPane().padding(.vertical, 12)
+        case .transfer: TransferPane(savedHost: model.clipboard.hostAddress).padding(.vertical, 12)
         case .desk: DeskPane(model: model).padding(.vertical, 12)
         case .updates: UpdatesPane(updates: model.updates)
         case .slots: SlotPane(controller: model.slots).padding(.vertical, 12)

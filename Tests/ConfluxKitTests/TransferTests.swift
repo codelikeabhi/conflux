@@ -150,78 +150,90 @@ final class TransferTests: XCTestCase {
             throw XCTSkip("Set CONFLUX_TEST_GO to a Go test binary built from Switch.")
         }
         for role in ["send-file", "receive-file", "send-text", "receive-text"] {
-            let macReceives = role.hasPrefix("send")
-            let file = role.hasSuffix("file")
-            let dir = try folder()
-            let url = dir.appendingPathComponent("Fixture 1.dat")
-            let bytes = Data(repeating: 0xEF, count: 262177)
-            let board = pasteboard()
-            board.setString(macReceives ? "existing" : "Sync once • x", forType: .string)
-            let session = TransferSession(pasteboard: { board })
-            defer { session.cancel() }
-            let child = Process()
-            let input = Pipe()
-            let output = Pipe()
-            child.executableURL = URL(fileURLWithPath: program)
-            child.arguments = ["-test.run", "^TestSwiftTransfer$", "-test.timeout=14s"]
-            var env = ["CONFLUX_TEST_TRANSFER": role]
+            for reverse in [false, true] {
+                try checkTransfer(program: program, role: role, reverse: reverse)
+            }
+        }
+    }
+
+    private func checkTransfer(program: String, role: String, reverse: Bool) throws {
+        let macReceives = role.hasPrefix("send")
+        let macHosts = macReceives != reverse
+        let file = role.hasSuffix("file")
+        let dir = try folder()
+        let url = dir.appendingPathComponent("Fixture 1.dat")
+        let bytes = Data(repeating: 0xEF, count: 262177)
+        let board = pasteboard()
+        board.setString(macReceives ? "existing" : "Sync once • x", forType: .string)
+        let session = TransferSession(pasteboard: { board })
+        defer { session.cancel() }
+        let child = Process()
+        let input = Pipe()
+        let output = Pipe()
+        child.executableURL = URL(fileURLWithPath: program)
+        child.arguments = ["-test.run", "^TestSwiftTransfer$", "-test.timeout=14s"]
+        var env = ["CONFLUX_TEST_TRANSFER": role, "CONFLUX_TEST_REVERSE": reverse ? "1" : "0"]
+        func start(_ host: String?) throws {
             if macReceives {
-                session.testPort = .any
-                session.receive(in: dir)
-                XCTAssertTrue(until { session.stage == .listening })
-                env["CONFLUX_TEST_PORT"] = String(try XCTUnwrap(session.listeningPort).rawValue)
+                session.receive(in: dir, from: host)
+            } else if file {
+                try bytes.write(to: url)
+                session.sendFile(url, to: host)
+            } else {
+                session.sendClipboard(to: host)
             }
-            child.environment = env
-            child.standardInput = input
-            child.standardOutput = output
-            try child.run()
-            defer { if child.isRunning { child.terminate() } }
-            func line() -> String {
-                var raw = Data()
-                while raw.count <= 200 {
-                    let byte = output.fileHandleForReading.readData(ofLength: 1)
-                    if byte.isEmpty || byte.first == 10 { break }
-                    raw.append(byte)
-                }
-                return String(decoding: raw, as: UTF8.self)
+        }
+        if macHosts {
+            session.testPort = .any
+            try start(nil)
+            XCTAssertTrue(until { session.stage == .listening })
+            env["CONFLUX_TEST_PORT"] = String(try XCTUnwrap(session.listeningPort).rawValue)
+        }
+        child.environment = env
+        child.standardInput = input
+        child.standardOutput = output
+        try child.run()
+        defer { if child.isRunning { child.terminate() } }
+        func line() -> String {
+            var raw = Data()
+            while raw.count <= 200 {
+                let byte = output.fileHandleForReading.readData(ofLength: 1)
+                if byte.isEmpty || byte.first == 10 { break }
+                raw.append(byte)
             }
-            if !macReceives {
-                let address = line()
-                session.testPort = try XCTUnwrap(NWEndpoint.Port(address), address)
-                if file {
-                    try bytes.write(to: url)
-                    session.sendFile(url, to: "127.0.0.1")
-                } else {
-                    session.sendClipboard(to: "127.0.0.1")
-                }
-            }
-            guard until({ session.stage == .compare }) else {
-                XCTFail("Failed to compare \(role) \(session.message)")
+            return String(decoding: raw, as: UTF8.self)
+        }
+        if !macHosts {
+            let address = line()
+            session.testPort = try XCTUnwrap(NWEndpoint.Port(address), address)
+            try start("127.0.0.1")
+        }
+        guard until({ session.stage == .compare }) else {
+            XCTFail("Failed to compare \(role) \(session.message)")
+            return
+        }
+        let code = line()
+        XCTAssertEqual(code, session.code)
+        input.fileHandleForWriting.write(Data((session.code + "\n").utf8))
+        if macReceives {
+            guard until({ session.stage == .approve }) else {
+                XCTFail("Offer failed \(session.message)")
                 return
             }
-            let code = line()
-            XCTAssertEqual(code, session.code)
-            input.fileHandleForWriting.write(Data((session.code + "\n").utf8))
-            if macReceives {
-                guard until({ session.stage == .approve }) else {
-                    XCTFail("Offer failed \(session.message)")
-                    return
-                }
-                XCTAssertEqual(board.string(forType: .string), "existing")
-                XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
-            }
-            session.confirm()
-            guard until({ session.stage == .finished && !child.isRunning }) else {
-                XCTFail("Delivery failed \(role) \(session.message)")
-                return
-            }
-            XCTAssertEqual(child.terminationStatus, 0, line())
-            if macReceives && file {
-                XCTAssertEqual(try Data(contentsOf: url), bytes)
-                XCTAssertGreaterThan(getxattr(url.path, "com.apple.quarantine", nil, 0, 0, 0), 0)
-            } else if macReceives {
-                XCTAssertEqual(board.string(forType: .string), "Sync once • x")
-            }
+            XCTAssertEqual(board.string(forType: .string), "existing")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        }
+        session.confirm()
+        guard until({ session.stage == .finished && !child.isRunning }) else {
+            XCTFail("Delivery failed \(role) \(session.message)")
+            return
+        }
+        XCTAssertEqual(child.terminationStatus, 0, line())
+        if macReceives && file {
+            XCTAssertEqual(try Data(contentsOf: url), bytes)
+            XCTAssertGreaterThan(getxattr(url.path, "com.apple.quarantine", nil, 0, 0, 0), 0)
+        } else if macReceives {
+            XCTAssertEqual(board.string(forType: .string), "Sync once • x")
         }
     }
 }

@@ -10,9 +10,22 @@ import (
 	"unsafe"
 )
 
+// An address hint only. Transfers always need a fresh code and two approvals.
+func savedTransferHost() string {
+	path, err := clipStorePath()
+	if err != nil {
+		return ""
+	}
+	saved, _, err := loadWinPair(path)
+	if err != nil || !validHost(saved.Pair.Host) {
+		return ""
+	}
+	return saved.Pair.Host
+}
+
 func transferAddress() (string, error) {
 	var host string
-	d := winDialog{panel: panel{"Send Once", "Enter the address shown on the receiving computer.", nil, "Continue"}, entry: &host}
+	d := winDialog{panel: panel{"Join a Host", "Enter the address shown on the host.", nil, "Continue"}, entry: &host}
 	_, err := d.open()
 	return strings.TrimSpace(host), err
 }

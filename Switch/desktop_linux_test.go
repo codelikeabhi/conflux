@@ -39,3 +39,24 @@ func TestLinuxDialogTitles(t *testing.T) {
 		}
 	}
 }
+
+func TestTransferRoleSelection(t *testing.T) {
+	localDesktop(t)
+	for _, steps := range [][]string{{"Join a Host", "Host Here", "cancel"}, {"Join a Host", "cancel"}} {
+		view := &scriptedPanel{t, steps}
+		if err := transferUI(view); err != canceled || len(view.steps) != 0 {
+			t.Fatal(err, view.steps)
+		}
+	}
+	path, _, err := clipPaths()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := storePrivate(path, []byte(`{"Host":"desk.local"}`)); err != nil {
+		t.Fatal(err)
+	}
+	view := &scriptedPanel{t, []string{"Host Here", "Join a Host", "cancel"}}
+	if err := transferUI(view); err != canceled || len(view.steps) != 0 {
+		t.Fatal(err, view.steps)
+	}
+}

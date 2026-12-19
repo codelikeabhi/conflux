@@ -20,11 +20,17 @@ func TestClipboardPrivateConfig(t *testing.T) {
 	if p, e := loadClip(path); e != nil || p.Host != "mac.local" {
 		t.Fatal("failed round trip")
 	}
+	if savedTransferHost() != "mac.local" {
+		t.Fatal("missing private host suggestion")
+	}
 	if err = os.Chmod(path, 0644); err != nil {
 		t.Fatal(err)
 	}
 	if _, e := loadClip(path); e == nil {
 		t.Fatal("read unprotected credentials")
+	}
+	if savedTransferHost() != "" {
+		t.Fatal("used insecure host suggestion")
 	}
 	if err = storePrivate(unit, []byte("other unit")); err != nil {
 		t.Fatal(err)

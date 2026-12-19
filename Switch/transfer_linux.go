@@ -9,8 +9,21 @@ import (
 	"strings"
 )
 
+// An address hint only. Transfers always need a fresh code and two approvals.
+func savedTransferHost() string {
+	path, _, err := clipPaths()
+	if err != nil {
+		return ""
+	}
+	pair, err := loadClip(path)
+	if err != nil || !validHost(pair.Host) {
+		return ""
+	}
+	return pair.Host
+}
+
 func transferAddress() (string, error) {
-	raw, e := zenity("--entry", "--text=Enter the address shown on the receiving computer.").Output()
+	raw, e := zenity("--entry", "--text=Enter the address shown on the host.").Output()
 	if e != nil {
 		return "", canceled
 	}

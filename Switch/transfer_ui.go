@@ -15,34 +15,61 @@ import (
 	"time"
 )
 
-const transferUsage = "usage: conflux-switch transfer receive [FOLDER] | send HOST FILE | text HOST"
-
-func transferCommand(args []string) error { return runTransfer(nil, args) }
+func transferCommand(args []string) error {
+	req, err := parseTransfer(args)
+	if err != nil {
+		return err
+	}
+	return runTransfer(nil, req)
+}
 
 func transferUI(view graphical) error {
-	n, err := (guide{view}).pick("Send & Receive", "Choose Receive on the destination computer first.", []string{"Receive", "Send a File", "Send Clipboard Once"})
-	if err != nil {
-		return err
+	saved := savedTransferHost()
+	joining := saved != ""
+	for {
+		title, instructions, toggle := "Host Here", "Choose Join a Host on the other computer.", "Join a Host…"
+		if joining {
+			title, instructions, toggle = "Join a Host", "Choose Host Here on the other computer first.", "Host Here…"
+		}
+		n, err := (guide{view}).pick("Send & Receive · "+title, instructions, []string{"Receive", "Send a File", "Send Clipboard Once", toggle})
+		if err != nil {
+			return err
+		}
+		if n == 3 {
+			joining = !joining
+			continue
+		}
+		var host string
+		if joining {
+			kind := "transfer"
+			if n == 0 {
+				kind = "offer"
+			}
+			host, err = pickNearbyWithHint(view, kind, saved)
+			if err == nil && host == "" {
+				host, err = transferAddress()
+			}
+			if err != nil {
+				return err
+			}
+			if !validHost(host) {
+				return errors.New("enter the host address without a port")
+			}
+		}
+		task := transferRequest{host: host, receiving: n == 0}
+		if n == 1 {
+			task.path, err = transferPickFile()
+			if err != nil {
+				return err
+			}
+			if task.path == "" {
+				return canceled
+			}
+		}
+		return runTransfer(view, task)
 	}
-	if n == 0 {
-		return runTransfer(view, []string{"receive"})
-	}
-	host, err := pickNearby(view, "transfer")
-	if err == nil && host == "" {
-		host, err = transferAddress()
-	}
-	if err != nil {
-		return err
-	}
-	if n == 2 {
-		return runTransfer(view, []string{"text", host})
-	}
-	path, err := transferPickFile()
-	if err != nil {
-		return err
-	}
-	return runTransfer(view, []string{"send", host, path})
 }
+
 func (o transferOffer) describe() string {
 	if o.name == "" {
 		return fmt.Sprintf("Plain text • %d bytes", o.size)
@@ -75,11 +102,11 @@ func transferConfirm(ctx context.Context, view graphical, conn *transferLink, de
 	}
 }
 
-func runTransfer(view graphical, args []string) error {
-	err := transferSession(view, args)
+func runTransfer(view graphical, req transferRequest) error {
+	err := transferSession(view, req)
 	switch {
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, os.ErrDeadlineExceeded):
-		return errors.New("transfer timed out. Start Receive again and compare the new codes")
+		return errors.New("transfer timed out. Try Host Here on the other computer and compare the new codes")
 	case errors.Is(err, context.Canceled):
 		return canceled
 	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
@@ -89,10 +116,7 @@ func runTransfer(view graphical, args []string) error {
 	}
 }
 
-func transferSession(view graphical, args []string) error {
-	if len(args) == 0 {
-		return errors.New(transferUsage)
-	}
+func transferSession(view graphical, req transferRequest) error {
 	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	ctx, cancel := context.WithTimeout(signalCtx, 3*time.Minute)
@@ -121,31 +145,73 @@ func transferSession(view graphical, args []string) error {
 		}
 		return lock, nil
 	}
-	switch {
-	case args[0] == "receive" && len(args) <= 2:
-		if len(args) == 2 {
-			dir, err = filepath.Abs(args[1])
+	if req.receiving {
+		if req.path != "" {
+			dir, err = filepath.Abs(req.path)
 		} else {
 			dir, err = transferDownloads()
 		}
 		if err != nil {
 			return err
 		}
+	} else {
+		if req.path == "" {
+			lock, e := openBoard()
+			if e != nil {
+				return e
+			}
+			defer lock.Close()
+			b, e := board.read(ctx)
+			if e != nil {
+				return e
+			}
+			if !validText(b) {
+				return errors.New("copy plain text up to 64 KiB first. Protected copies are excluded")
+			}
+			offer = transferOffer{"", int64(len(b))}
+			stream = bytes.NewReader(b)
+		} else {
+			var file *os.File
+			offer, file, err = transferFile(req.path)
+			if err != nil {
+				return err
+			}
+			defer file.Close()
+			stream = file
+		}
+	}
+	if req.host == "" {
 		listener, e := net.Listen("tcp", ":"+transferPort)
 		if e != nil {
 			return fmt.Errorf("could not listen on TCP %s: %w", transferPort, e)
 		}
 		defer listener.Close()
-		err = transferWait(ctx, gui, "Enter this address on the sender. Waiting up to 3 minutes.\n"+clipboardAddresses(), func(step context.Context) error {
+		err = transferWait(ctx, gui, "Choose Join a Host on the other computer within 3 minutes.\n"+clipboardAddresses(), func(step context.Context) error {
 			probe, stop := context.WithCancel(step)
 			defer stop()
-			advertiseNearby(probe, "transfer")
-			conn, e = transferAccept(step, listener)
+			kind := "transfer"
+			if !req.receiving {
+				kind = "offer"
+			}
+			advertiseNearby(probe, kind)
+			conn, e = transferAccept(step, listener, req.receiving)
 			return e
 		})
 		if err != nil {
 			return err
 		}
+	} else {
+		err = transferWait(ctx, gui, "Connecting to "+req.host+"…", func(step context.Context) error {
+			var e error
+			conn, e = transferDial(step, req.host, transferPort, req.receiving)
+			return e
+		})
+		if err != nil {
+			return fmt.Errorf("check the host address and TCP %s, or try Host Here on the other computer: %w", transferPort, err)
+		}
+	}
+	if req.receiving {
+		var e error
 		err = transferWait(ctx, gui, conn.code+"\nCompare all six groups on the sender, then choose Send there.", func(step context.Context) error {
 			stop := context.AfterFunc(step, func() { conn.Close() })
 			defer stop()
@@ -171,43 +237,9 @@ func transferSession(view graphical, args []string) error {
 		if err = transferConfirm(ctx, view, conn, details, action); err != nil {
 			return err
 		}
-	case args[0] == "text" && len(args) == 2, args[0] == "send" && len(args) == 3:
-		if !validHost(args[1]) {
-			return errors.New("enter the receiver's address without a port")
-		}
-		if args[0] == "text" {
-			lock, e := openBoard()
-			if e != nil {
-				return e
-			}
-			defer lock.Close()
-			b, e := board.read(ctx)
-			if e != nil {
-				return e
-			}
-			if !validText(b) {
-				return errors.New("copy plain text up to 64 KiB first. Protected copies are excluded")
-			}
-			offer = transferOffer{"", int64(len(b))}
-			stream = bytes.NewReader(b)
-		} else {
-			var file *os.File
-			offer, file, err = transferFile(args[2])
-			if err != nil {
-				return err
-			}
-			defer file.Close()
-			stream = file
-		}
-		err = transferWait(ctx, gui, "Connecting to "+args[1]+"…", func(step context.Context) error {
-			var e error
-			conn, e = transferDial(step, args[1], transferPort)
-			return e
-		})
-		if err != nil {
-			return err
-		}
-		details := offer.describe() + "\nSend once to " + args[1] + "?"
+	} else {
+		peer, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
+		details := offer.describe() + "\nSend once to " + peer + "?"
 		if offer.name == "" {
 			details += " Unmarked passwords can be included."
 		}
@@ -215,8 +247,6 @@ func transferSession(view graphical, args []string) error {
 			return err
 		}
 		message = "Delivery confirmed."
-	default:
-		return errors.New(transferUsage)
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()

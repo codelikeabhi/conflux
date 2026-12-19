@@ -94,7 +94,7 @@ func TestTransferPeerApproval(t *testing.T) {
 		sent := make(chan error, 1)
 		code := make(chan string, 1)
 		go func() {
-			c, e := transferAccept(ctx, l)
+			c, e := transferAccept(ctx, l, true)
 			if e != nil {
 				sent <- e
 				return
@@ -112,7 +112,7 @@ func TestTransferPeerApproval(t *testing.T) {
 			}
 			sent <- c.receive(o, "", func(b []byte) error { received <- string(b); return nil })
 		}()
-		conn, e := transferDial(ctx, "127.0.0.1", fmt.Sprint(l.Addr().(*net.TCPAddr).Port))
+		conn, e := transferDial(ctx, "127.0.0.1", fmt.Sprint(l.Addr().(*net.TCPAddr).Port), false)
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -148,13 +148,39 @@ func TestTransferListenerCanceled(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, e := transferAccept(ctx, l); e == nil {
+	if _, e := transferAccept(ctx, l, true); e == nil {
 		t.Fatal("canceled listener accepted a client")
 	}
 }
 
-// Swift provides a loopback port for a Go sender or reads a Go receiver's
-// ephemeral port. Both compare the actual TLS identities before any offer.
+func TestTransferRequiresComplementaryRoles(t *testing.T) {
+	for _, receiving := range []bool{true, false} {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := make(chan error, 1)
+		go func() {
+			c, e := transferAccept(ctx, l, receiving)
+			if c != nil {
+				c.Close()
+			}
+			result <- e
+		}()
+		c, err := transferDial(ctx, "127.0.0.1", fmt.Sprint(l.Addr().(*net.TCPAddr).Port), receiving)
+		if c != nil {
+			c.Close()
+		}
+		if err == nil || <-result == nil || ctx.Err() != nil {
+			t.Fatal("expected immediate role rejection")
+		}
+	}
+}
+
+// Both implementations can listen on a loopback port. Compare the actual
+// TLS identities before making an offer in either direction.
 func TestSwiftTransfer(t *testing.T) {
 	role := os.Getenv("CONFLUX_TEST_TRANSFER")
 	if role == "" {
@@ -164,15 +190,16 @@ func TestSwiftTransfer(t *testing.T) {
 	defer cancel()
 	var c *transferLink
 	var err error
-	if strings.HasPrefix(role, "receive") {
+	receiving := strings.HasPrefix(role, "receive")
+	if receiving != (os.Getenv("CONFLUX_TEST_REVERSE") == "1") {
 		l, e := net.Listen("tcp", "127.0.0.1:0")
 		if e != nil {
 			t.Fatal(e)
 		}
 		fmt.Println(l.Addr().(*net.TCPAddr).Port)
-		c, err = transferAccept(ctx, l)
+		c, err = transferAccept(ctx, l, receiving)
 	} else {
-		c, err = transferDial(ctx, "127.0.0.1", os.Getenv("CONFLUX_TEST_PORT"))
+		c, err = transferDial(ctx, "127.0.0.1", os.Getenv("CONFLUX_TEST_PORT"), receiving)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -210,5 +237,30 @@ func TestSwiftTransfer(t *testing.T) {
 	}
 	if err != nil || !bytes.Equal(payload, data) {
 		t.Fatal("content mismatch", err)
+	}
+}
+
+func TestTransferCommands(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want transferRequest
+	}{
+		{[]string{"receive"}, transferRequest{receiving: true}},
+		{[]string{"receive", "dir"}, transferRequest{receiving: true, path: "dir"}},
+		{[]string{"fetch", "pc.local", "dir"}, transferRequest{receiving: true, host: "pc.local", path: "dir"}},
+		{[]string{"fetch", "pc.local"}, transferRequest{receiving: true, host: "pc.local"}},
+		{[]string{"offer", "f"}, transferRequest{path: "f"}},
+		{[]string{"offer-text"}, transferRequest{}},
+		{[]string{"send", "pc.local", "f"}, transferRequest{host: "pc.local", path: "f"}},
+		{[]string{"text", "pc.local"}, transferRequest{host: "pc.local"}},
+	} {
+		if got, err := parseTransfer(tc.args); err != nil || got != tc.want {
+			t.Fatal(tc.args, got, err)
+		}
+	}
+	for _, args := range [][]string{nil, {"fetch"}, {"fetch", ""}, {"fetch", "x:24803"}, {"send", "", "f"}, {"send", "pc", ""}, {"offer", ""}, {"offer"}, {"receive", "", "dir"}, {"text", "pc", "file"}, {"offer-text", "file"}, {"unknown"}} {
+		if _, err := parseTransfer(args); err == nil {
+			t.Fatal("unexpected transfer", args)
+		}
 	}
 }

@@ -127,14 +127,15 @@ public final class TransferSession: ObservableObject {
     var testPort: NWEndpoint.Port?  // .any and custom ports are loopback only
 
     public init(pasteboard: @escaping () -> NSPasteboard = { .general }) { self.pasteboard = pasteboard }
-    public func receive(in folder: URL? = nil) {
+    /// Passing nil hosts the session. The joining peer supplies the host's address.
+    public func receive(in folder: URL? = nil, from host: String? = nil) {
         guard stage == .idle else { return }
         receiving = true
         self.folder = folder ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-        begin(nil)
+        begin(host)
     }
 
-    public func sendFile(_ file: URL, to host: String) {
+    public func sendFile(_ file: URL, to host: String?) {
         guard stage == .idle else { return }
         let fd = Darwin.open(file.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else {
@@ -157,7 +158,7 @@ public final class TransferSession: ObservableObject {
         begin(host)
     }
 
-    public func sendClipboard(to host: String) {
+    public func sendClipboard(to host: String?) {
         guard stage == .idle else { return }
         guard allowClipboard() else {
             fail("Pause Clipboard Sync before sending text once.")
@@ -211,7 +212,7 @@ public final class TransferSession: ObservableObject {
                     guard let self, let server, self.listener === server else { return }
                     switch state {
                     case .ready:
-                        if self.testPort == nil { self.beacon.start(.transfer) }
+                        if self.testPort == nil { self.beacon.start(self.receiving ? .transfer : .offer) }
                         self.stage = .listening
                     case .failed: self.fail("Check Local Network and TCP 24803.")
                     default: break
@@ -223,6 +224,7 @@ public final class TransferSession: ObservableObject {
                         return
                     }
                     self.beacon.stop()
+                    self.stage = .connecting
                     self.connect(client, own: own)
                 }
                 server.start(queue: .main)
@@ -231,6 +233,7 @@ public final class TransferSession: ObservableObject {
     }
 
     private func connect(_ connection: NWConnection, own: String) {
+        arm(12)
         peer = connection
         connection.stateUpdateHandler = { [weak self, weak connection] state in
             guard let self, let connection, self.peer === connection else { return }
@@ -247,26 +250,32 @@ public final class TransferSession: ObservableObject {
                 let ids = self.receiving ? own + "|" + pin : pin + "|" + own
                 let digest = SHA256.hash(data: Data(("Conflux Transfer 1|" + ids).utf8))
                 self.code = digest.prefix(12).map { String(format: "%02X", $0) }.joined()
-                if self.receiving {
-                    self.expect("XFR1") { s in
-                        s.send(Data("RDY1".utf8)) { s in
-                            s.stage = .compare
-                            s.readHeader()
-                        }
+                // Bind the opener to the joining peer's role. The comparison
+                // code stays in receiver/sender order regardless of who hosts.
+                if self.listener != nil {
+                    self.expect(self.receiving ? "XFR1" : "GET1") { s in
+                        s.send(Data("RDY1".utf8)) { $0.compare() }
                     }
                 } else {
-                    self.send(Data("XFR1".utf8)) { s in s.expect("RDY1") { $0.stage = .compare } }
+                    let opening = self.receiving ? "GET1" : "XFR1"
+                    self.send(Data(opening.utf8)) { s in s.expect("RDY1") { $0.compare() } }
                 }
             case .waiting(.posix(.ETIMEDOUT)), .failed(.posix(.ETIMEDOUT)):
-                self.fail("Connection timed out. Check the local network and incoming TCP 24803 on the receiver.")
+                self.fail("Timed out. Try Host Here on the other computer.")
             case .waiting(.posix(.ECONNREFUSED)), .failed(.posix(.ECONNREFUSED)):
-                self.fail("Connection refused. Start Receive on the other computer and check its address.")
+                self.fail("Start Host Here on the other computer and check its address.")
             case .failed, .waiting, .cancelled:
-                self.fail("Connection ended. Check the receiver and TCP 24803.")
+                self.fail("Connection ended. Check the host and TCP 24803.")
             default: break
             }
         }
         connection.start(queue: .main)
+    }
+
+    private func compare() {
+        arm(180)
+        stage = .compare
+        if receiving { readHeader() }
     }
 
     // Network.framework already limits listeners to local peers. Check the
@@ -442,7 +451,12 @@ public final class TransferSession: ObservableObject {
 
     private func arm(_ seconds: Int) {
         timeout?.cancel()
-        let task = DispatchWorkItem { [weak self] in self?.fail("Transfer timed out.") }
+        let task = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.fail(self.stage == .connecting
+                ? "Can’t connect. Try Host Here on the other computer."
+                : "Transfer timed out.")
+        }
         timeout = task
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(seconds), execute: task)
     }
