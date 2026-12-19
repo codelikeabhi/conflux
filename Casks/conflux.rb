@@ -1,6 +1,6 @@
 cask "conflux" do
-  version "1.7.0"
-  sha256 "b8651727f4e2bc033a53e1d33846f56b8d99239365ca7d3473d4a2d6e08d64b7"
+  version "1.8.0"
+  sha256 "b64cb595597d30e132ac1b55929365c138bae21dddb4368090c3a1b55843f947"
 
   url "https://github.com/codelikeabhi/conflux/releases/download/v#{version}/Conflux-#{version}-macOS-arm64.zip"
   name "Conflux"
