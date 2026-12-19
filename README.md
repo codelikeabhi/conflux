@@ -191,6 +191,8 @@ open dist/Conflux.app
 
 For the optional encrypted loopback test, run `(cd Switch && go test -c -o ../.build/receiver-test .)` followed by `CONFLUX_TEST_GO="$PWD/.build/receiver-test" swift test`. Enable the read-only hardware test with `CONFLUX_HARDWARE=1` and the isolated window check with `CONFLUX_TEST_OWN_WINDOW=1`.
 
+For a live Mac network test, open the built **Conflux.app** and start sharing from its menu. Keep standalone test programs on loopback. Running a separate listener can trigger a firewall prompt under the test program’s name.
+
 Run the simulated Bluetooth slot tests with `(cd Switch && python3 -B -m unittest slots_test.py)`. To test discovery and file transfers on two isolated Linux hosts after a portable build, use `python3 Tests/NetworkTransfer.py dist/portable/linux-x64/conflux-switch LOCAL_IMAGE`. Choose a local Docker image with standard shell utilities and use `linux-arm64` for an ARM host.
 
 For the Stream Deck installer, see [plugin build instructions](Docs/StreamDeck.md).

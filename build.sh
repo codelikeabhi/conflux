@@ -33,11 +33,24 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleVersion</key><string>23</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
-<key>NSLocalNetworkUsageDescription</key><string>Find nearby computers and connect when you choose to share input, text or a file.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Conflux uses your local network to find nearby computers and share text, files or mouse input when you choose.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>Conflux saves files you accept to Downloads.</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
+# The Mac firewall identifies the process that opens the listener. Keep the
+# installed app's display name and executable aligned, even on incremental builds.
+for key in CFBundleName CFBundleDisplayName CFBundleExecutable; do
+    if [[ "$(plutil -extract "$key" raw "$app/Contents/Info.plist")" != Conflux ]]; then
+        echo "Unexpected Conflux app identity in $key." >&2
+        exit 1
+    fi
+done
+if [[ ! -x "$app/Contents/MacOS/Conflux" || -n "$(find "$app/Contents/MacOS" -mindepth 1 ! -name Conflux -print -quit)" ]]; then
+    echo "Unexpected executable layout. Build Conflux into a clean output directory." >&2
+    exit 1
+fi
 # SwiftPM compiles the intent types but doesn't install their discovery metadata.
 find "$PWD/Sources/ConfluxMenu" -name '*.swift' > .build/MenuSources
 find "$PWD/.build" -path '*/Release/ConfluxMenu*.build/*' -name '*.swiftconstvalues' > .build/MenuValues

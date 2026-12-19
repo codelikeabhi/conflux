@@ -23,6 +23,8 @@ Install from [Homebrew](#homebrew-setup) or [download the Mac ZIP](../README.md#
 
 For automatic startup, turn on **Help → Launch at Login** in the installed app. If prompted, use **Open Login Items** to review approval in System Settings. The screenshots use example devices and reduced transparency.
 
+**Network permissions.** When hosting from the menu bar, look for **Conflux** in the incoming connections prompt. If you see an unfamiliar program name, decline and check which app started sharing. Monitor switching alone needs no incoming network access.
+
 ## Switch Computers
 
 Choose **This Mac** or **Other Computer** to change the picture on a single standard display. Use [Workspaces](#workspaces) for multiple displays. These controls leave your keyboard and mouse connected where they are. To have the picture follow the devices instead, choose one mode under **Devices**. Choose **Off** for manual control.
