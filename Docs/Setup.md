@@ -4,7 +4,7 @@ Set up your desk from the Windows or Linux app. You can switch from the system t
 
 [Install](#start-the-client) · [Graphical Setup](#graphical-setup) · [Tray Menu](#tray-menu) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Recovery](#automation-and-recovery)
 
-For the 1.8 source build, see [New Tools and Test Coverage](Preview18.md). To [send a file or one copy](Transfers.md), choose **Host Here** on the computer that can accept incoming connections. Either computer can send.
+For a tour of 1.8, see [New Tools and Test Coverage](Preview18.md). To [send a file or one copy](Transfers.md), choose **Host Here** on the computer that can accept incoming connections. Either computer can send.
 
 ## Clipboard Sync
 
@@ -37,7 +37,7 @@ For command-line control on Linux and Windows, use `conflux-switch clipboard hos
 
 ### Which Combinations Have Been Tested?
 
-The table covers **Clipboard Sync** in 1.7. A protocol test uses isolated clipboards. A build check alone does not verify a desktop, login service or firewall.
+The table shows **Clipboard Sync** coverage since 1.7. A protocol test uses isolated clipboards. A build check alone does not verify a desktop, login service or firewall.
 
 | Host ↓ / Join → | macOS | Linux | Windows |
 |---|---|---|---|
@@ -75,11 +75,11 @@ Run `uname -m` to check your CPU. Pick one command for your distribution from th
 
 | System | x86_64 | aarch64 |
 |---|---|---|
-| Debian / Ubuntu | `sudo apt install ./conflux-switch_1.7.0-1_amd64.deb` | `sudo apt install ./conflux-switch_1.7.0-1_arm64.deb` |
-| Fedora | `sudo dnf install ./conflux-switch-1.7.0-1.x86_64.rpm` | `sudo dnf install ./conflux-switch-1.7.0-1.aarch64.rpm` |
-| Arch / Arch Linux ARM | `sudo pacman -U ./conflux-switch-1.7.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./conflux-switch-1.7.0-1-aarch64.pkg.tar.zst` |
+| Debian / Ubuntu | `sudo apt install ./conflux-switch_1.8.0-1_amd64.deb` | `sudo apt install ./conflux-switch_1.8.0-1_arm64.deb` |
+| Fedora | `sudo dnf install ./conflux-switch-1.8.0-1.x86_64.rpm` | `sudo dnf install ./conflux-switch-1.8.0-1.aarch64.rpm` |
+| Arch / Arch Linux ARM | `sudo pacman -U ./conflux-switch-1.8.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./conflux-switch-1.8.0-1-aarch64.pkg.tar.zst` |
 
-These preview packages are unsigned. If you have the checksum list, run `sha256sum --ignore-missing -c Conflux-1.7.0-linux-SHA256SUMS` in your download folder and check for the name of your file and `OK`. They depend on BlueZ, ddcutil and Zenity. Open **Conflux Switch** in your application menu. The launcher runs `conflux-switch desktop` without opening a terminal. This guide is installed at `/usr/share/doc/conflux-switch/Setup.md`. To remove the package use `sudo apt remove conflux-switch`, `sudo dnf remove conflux-switch` or `sudo pacman -R conflux-switch`.
+These preview packages are unsigned. If you have the checksum list, run `sha256sum --ignore-missing -c Conflux-1.8.0-linux-SHA256SUMS` in your download folder and check for the name of your file and `OK`. They depend on BlueZ, ddcutil and Zenity. Open **Conflux Switch** in your application menu. The launcher runs `conflux-switch desktop` without opening a terminal. This guide is installed at `/usr/share/doc/conflux-switch/Setup.md`. To remove the package use `sudo apt remove conflux-switch`, `sudo dnf remove conflux-switch` or `sudo pacman -R conflux-switch`.
 
 **Portable Option** — Extract the Linux `.tar.gz` or ZIP for x64 or ARM64. Install BlueZ with `bluetoothctl` and `ddcutil` separately. On Arch use `bluez`, `bluez-utils` and `ddcutil`. Install Zenity for the graphical interface, then run `./conflux-switch desktop` from the extracted folder. For a terminal menu use `./conflux-switch` without arguments. If your ZIP tool dropped the executable bit, run `chmod +x conflux-switch` first.
 

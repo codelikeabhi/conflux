@@ -6,7 +6,7 @@ Put **Work** and **Personal** side by side, or give each computer a dedicated ke
 
 1. Use Stream Deck 7.1 or later on an Apple Silicon Mac running macOS 13 or later, or on Windows 10 or 11. Stream Deck provides the plugin runtime.
 2. Set up Conflux on that computer. Confirm that the monitor switches **both ways** before you depend on a key. Leave the Stream Deck connected to that computer and keep it awake.
-3. Download [Conflux-1.7.0.streamDeckPlugin](https://github.com/codelikeabhi/conflux/releases/download/v1.7.0/Conflux-1.7.0.streamDeckPlugin). Double-click it and follow the Stream Deck installation prompt.
+3. Download [Conflux-1.8.0.streamDeckPlugin](https://github.com/codelikeabhi/conflux/releases/download/v1.8.0/Conflux-1.8.0.streamDeckPlugin). Double-click it and follow the Stream Deck installation prompt.
 4. In the Stream Deck app, drag **Conflux → Switch Display** onto a key. Choose a **Destination**. Repeat for the return key.
 
 ### Mac

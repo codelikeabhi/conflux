@@ -33,8 +33,6 @@ for os in windows linux; do
         for guide in "${guides[@]}"; do
             cp "Docs/$guide" "$dest/"
         done
-        # The source guide also serves the previous published release.
-        sed "s/1\.7\.0/$VERSION/g" Docs/Setup.md > "$dest/Setup.md"
         (cd "$dest"; zip -qX - "${files[@]}" > "../../$archive.zip")
         if [[ "$os" == linux ]]; then
             COPYFILE_DISABLE=1 tar "${owner[@]}" -czf "dist/$archive.tar.gz" -C "$dest" "${files[@]}"

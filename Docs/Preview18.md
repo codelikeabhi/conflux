@@ -1,8 +1,8 @@
-# Conflux 1.8 Development Preview
+# Conflux 1.8 Preview
 
 **One Desk. Any Computer.**
 
-Return a single screen, find a nearby computer or send one file without leaving sharing on. This is a source build under test. The public 1.7 downloads do not contain these tools.
+Return a single screen, find a nearby computer or send one file without leaving sharing on. Install Conflux 1.8 on both computers to use Send & Receive.
 
 ## Where to Start
 

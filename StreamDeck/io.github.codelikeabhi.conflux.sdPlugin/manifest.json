@@ -3,7 +3,7 @@
   "UUID": "io.github.codelikeabhi.conflux",
   "Name": "Conflux",
   "Author": "Conflux",
-  "Version": "1.7.0.0",
+  "Version": "1.8.0.0",
   "Description": "Switch your monitor or a saved workspace with a single key. Requires the Conflux command-line tool.",
   "URL": "https://github.com/codelikeabhi/conflux",
   "Icon": "images/plugin",

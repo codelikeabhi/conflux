@@ -2,9 +2,9 @@
 
 [Overview](../README.md) · [Setup](#mac-setup) · [Keyboard & Mouse](#keyboard--mouse) · [Workspaces](#workspaces) · [Automation](#command-line) · [Troubleshooting](#troubleshooting)
 
-**Conflux 1.7 Preview** runs in the menu bar on Apple Silicon Macs with macOS 13 or later. You can switch a shared monitor manually, follow a pair of Bluetooth devices or follow a physical USB switch. Keep the Mac awake for automatic switching.
+**Conflux 1.8 Preview** runs in the menu bar on Apple Silicon Macs with macOS 13 or later. You can switch a shared monitor manually, follow a pair of Bluetooth devices or follow a physical USB switch. Keep the Mac awake for automatic switching.
 
-For the 1.8 source build, see [New Tools and Test Coverage](Preview18.md). **Check Compatibility** is now **Compatibility**. Monitor setup and reset have moved to **Help → Monitor Help & Setup**.
+For a tour of 1.8, see [New Tools and Test Coverage](Preview18.md). **Check Compatibility** is now **Compatibility**. Monitor setup and reset have moved to **Help → Monitor Help & Setup**.
 
 ## Mac Setup
 
@@ -12,7 +12,7 @@ Install from [Homebrew](#homebrew-setup) or [download the Mac ZIP](../README.md#
 
 1. Connect both computers to separate video inputs. Wake them, enable **DDC/CI** in the monitor menu and show the Mac full screen. Note the Mac’s physical input so you can return manually.
 2. Open **Conflux** from Applications and click the menu bar icon. On first launch, Conflux opens **Monitor Setup** when it detects a standard display. If necessary, choose **Set Up Another Monitor**. A recognized [LG 34U640B](#lg-34u640b) has separate controls.
-3. Choose **Help → Check Compatibility** to review the inputs the monitor reports. **Refresh** reads the display without switching. **Copy Report** copies the summary locally. Review it before sharing. A readable input list alone cannot prove that switching back works.
+3. Choose **Help → Compatibility** to review the inputs the monitor reports. **Refresh** reads the display without switching. **Copy Report** copies the summary locally. Review it before sharing. A readable input list alone cannot prove that switching back works.
 4. Return to setup and choose **Other Input**. USB-C may appear as DisplayPort. For two computers, leave **Arrival Mode** off. For three or more, see [Arrival Mode](#arrival-mode).
 5. Choose **Test Both Inputs**. The picture should move to the other computer and back. If the link drops, use the monitor’s Input menu to return. Choose **Save Inputs** only if you saw both pictures in that order. Repeat for each display.
 
@@ -29,7 +29,7 @@ For automatic startup, turn on **Help → Launch at Login** in the installed app
 
 Choose **This Mac** or **Other Computer** to change the picture on a single standard display. Use [Workspaces](#workspaces) for multiple displays. These controls leave your keyboard and mouse connected where they are. To have the picture follow the devices instead, choose one mode under **Devices**. Choose **Off** for manual control.
 
-### New in 1.7
+### Shortcuts and Sharing
 
 - [Clipboard Sync](Setup.md#clipboard-sync) works with another Mac, Linux or Windows computer. Choose the clipboard icon beside **Refresh**. Choose **Automatic** or **30 Minutes**, then **Host on This Mac** or **Join a Host**. Compare every group before you confirm. Pause before copying secrets. The gear opens Sync Settings.
 - [Linked Mouse](Linked.md) can also receive pointer input on this Mac. Choose **Devices → Network → Options → Receive Mouse**.
@@ -244,7 +244,7 @@ See [LG’s timing tables](https://gscs-b2c.lge.com/open/downloadFile?fileId=gqn
 <details>
 <summary><strong>Experimental Deskflow Receiver</strong></summary>
 
-This mode uses a separate receiver on Linux. For pointer-only sharing with Conflux 1.7 see [Linked Mouse](Linked.md). The Conflux Switch package serves a different purpose and cannot receive keystrokes. Conflux targets the [Deskflow 1.27 client](https://github.com/deskflow/deskflow/releases/tag/v1.27.0) using [Synergy protocol 1.6](https://github.com/deskflow/deskflow/blob/v1.27.0/src/lib/client/Client.cpp). The handshake and input packets have been tested on loopback. A live Linux desktop test is still needed.
+This mode uses a separate receiver on Linux. For pointer-only sharing with Conflux see [Linked Mouse](Linked.md). The Conflux Switch package serves a different purpose and cannot receive keystrokes. Conflux targets the [Deskflow 1.27 client](https://github.com/deskflow/deskflow/releases/tag/v1.27.0) using [Synergy protocol 1.6](https://github.com/deskflow/deskflow/blob/v1.27.0/src/lib/client/Client.cpp). The handshake and input packets have been tested on loopback. A live Linux desktop test is still needed.
 
 1. Put both machines on the same trusted local network. On Linux, open Deskflow as a **client**. Enable TLS and peer fingerprint verification. On Wayland, allow the input control request from the desktop portal. See [Deskflow's Linux notes](https://github.com/deskflow/deskflow#readme) if the portal is missing.
 2. Obtain the **Linux client's own** certificate fingerprint from Deskflow. If needed, use the certificate path shown in its security settings with `openssl x509 -in /path/to/certificate.pem -noout -fingerprint -sha256`. Transfer only the 64 hex digits, optionally separated by colons. Keep the PEM file private.
