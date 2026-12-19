@@ -4,7 +4,11 @@ import Foundation
 /// The beacon is a hint only. The source IP is the only candidate address.
 /// Never accept a port, hostname, key or confirmation from a multicast packet.
 public enum NearbyKind: String, Sendable {
-    case pair, temporary, transfer
+    case pair, temporary, transfer, offer
+    var query: [UInt8]? {
+        guard self == .transfer || self == .offer else { return nil }
+        return Array("CONFLUX/1 FIND \(rawValue)".utf8)
+    }
     var packet: [UInt8] { Array("CONFLUX/1 \(rawValue)".utf8) }
 }
 
@@ -49,8 +53,15 @@ struct NearbySubnet: Sendable {
     static func accepts(_ bytes: ArraySlice<UInt8>, kind: NearbyKind, from: UInt32, on nets: [Self])
         -> Bool
     {
-        isPrivate(from) && bytes.elementsEqual(kind.packet) && !nets.contains { $0.address == from }
-            && nets.contains { ($0.address & $0.mask) == (from & $0.mask) }
+        bytes.elementsEqual(kind.packet) && isNeighbor(from, on: nets)
+    }
+
+    static func isNeighbor(_ ip: UInt32, on nets: [Self]) -> Bool {
+        guard isPrivate(ip), !nets.contains(where: { $0.address == ip }) else { return false }
+        return nets.contains {
+            let base = $0.address & $0.mask
+            return $0.mask != 0 && base == (ip & $0.mask) && ip != base && ip != (base | ~$0.mask)
+        }
     }
 }
 
@@ -66,9 +77,12 @@ public final class NearbyBeacon {
         stop()
         let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
         let end = DispatchTime.now() + 180
+        let responder = kind.query == nil ? -1 : Self.boundSocket()
+        if responder >= 0 { timer.setCancelHandler { close(responder) } }
         timer.schedule(deadline: .now(), repeating: 1, leeway: .milliseconds(80))
         timer.setEventHandler {
             guard DispatchTime.now() < end else { return }
+            if responder >= 0 { Self.answer(responder, kind: kind) }
             Self.send(kind, fallback: (DispatchTime.now().uptimeNanoseconds / 1_000_000_000) % 2 == 0)
         }
         self.timer = timer
@@ -104,16 +118,9 @@ public final class NearbyBeacon {
         }
     }
 
-    public static func find(_ kind: NearbyKind) async -> [String] {
-        await Task.detached(priority: .utility) { listen(kind) }.value
-    }
-
-    private static func listen(_ kind: NearbyKind) -> [String] {
-        let nets = NearbySubnet.local()
-        guard !nets.isEmpty else { return [] }
+    private static func boundSocket() -> Int32 {
         let fd = socket(AF_INET, SOCK_DGRAM, 0)
-        guard fd >= 0 else { return [] }
-        defer { close(fd) }
+        guard fd >= 0 else { return -1 }
         var one: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, 4)
         setsockopt(fd, SOL_SOCKET, SO_REUSEPORT, &one, 4)
@@ -126,7 +133,66 @@ public final class NearbyBeacon {
                 Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
         }
-        guard result == 0 else { return [] }
+        guard result == 0 else {
+            close(fd)
+            return -1
+        }
+        return fd
+    }
+
+    private static func direct(_ fd: Int32, _ bytes: [UInt8], to ip: UInt32) {
+        var target = sockaddr_in()
+        target.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        target.sin_family = sa_family_t(AF_INET)
+        target.sin_addr = in_addr(s_addr: ip)
+        target.sin_port = port
+        _ = withUnsafePointer(to: &target) { addr in
+            addr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                sendto(fd, bytes, bytes.count, MSG_DONTWAIT, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+    }
+
+    // At most one small reply per announcement tick. Never answer a different
+    // role, send to a supplied address or advertise an item name.
+    private static func answer(_ fd: Int32, kind: NearbyKind) {
+        guard let query = kind.query else { return }
+        var data = [UInt8](repeating: 0, count: 64)
+        for _ in 0..<8 {
+            var source = sockaddr_in()
+            var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+            let n = withUnsafeMutablePointer(to: &source) { addr in
+                addr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    recvfrom(fd, &data, 64, MSG_DONTWAIT, $0, &size)
+                }
+            }
+            if n < 0 { return }
+            let ip = source.sin_addr.s_addr
+            if source.sin_port == port, data.prefix(n).elementsEqual(query),
+                NearbySubnet.isNeighbor(ip, on: NearbySubnet.local())
+            {
+                direct(fd, kind.packet, to: ip)
+                return
+            }
+        }
+    }
+
+    public static func find(_ kind: NearbyKind, hint: String? = nil) async -> [String] {
+        await Task.detached(priority: .utility) { listen(kind, hint: hint) }.value
+    }
+
+    private static func listen(_ kind: NearbyKind, hint: String?) -> [String] {
+        let nets = NearbySubnet.local()
+        guard !nets.isEmpty else { return [] }
+        let fd = boundSocket()
+        guard fd >= 0 else { return [] }
+        defer { close(fd) }
+        var peer = in_addr()
+        if let query = kind.query, let hint, inet_pton(AF_INET, hint, &peer) == 1,
+            NearbySubnet.isNeighbor(peer.s_addr, on: nets)
+        {
+            direct(fd, query, to: peer.s_addr)
+        }
         for net in nets {
             var req = ip_mreq(imr_multiaddr: group, imr_interface: in_addr(s_addr: net.address))
             setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &req, socklen_t(MemoryLayout<ip_mreq>.size))

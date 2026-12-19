@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"sort"
 	"syscall"
 	"time"
@@ -18,8 +19,15 @@ var nearbyGroup = net.IPv4(239, 255, 24, 8)
 
 func nearbyMessage(kind string) string {
 	switch kind {
-	case "pair", "temporary", "transfer":
+	case "pair", "temporary", "transfer", "offer":
 		return "CONFLUX/1 " + kind
+	}
+	return ""
+}
+
+func nearbyQuery(kind string) string {
+	if kind == "transfer" || kind == "offer" {
+		return "CONFLUX/1 FIND " + kind
 	}
 	return ""
 }
@@ -64,6 +72,11 @@ func advertiseNearby(ctx context.Context, kind string) {
 	if msg == "" {
 		return
 	}
+	if query := nearbyQuery(kind); query != "" {
+		if sock, err := net.ListenUDP("udp4", &net.UDPAddr{Port: nearbyPort}); err == nil {
+			go answerNearby(ctx, sock, query, msg)
+		}
+	}
 	// Multicast IPv4 defaults to a single hop. Bind one socket per source.
 	for _, subnets := range nearbyInterfaces() {
 		for _, addr := range subnets {
@@ -105,8 +118,40 @@ func advertiseNearby(ctx context.Context, kind string) {
 	}
 }
 
-func acceptsNearby(kind, message string, from net.IP, subnets []*net.IPNet) bool {
-	if message == "" || message != nearbyMessage(kind) || !from.IsPrivate() || from.To4() == nil {
+func nearbyNetworks() []*net.IPNet {
+	var nets []*net.IPNet
+	for _, subnets := range nearbyInterfaces() {
+		nets = append(nets, subnets...)
+	}
+	return nets
+}
+
+// Reply once per second at most, to the source on our fixed discovery port.
+// Discovery never authenticates the peer or authorizes a transfer.
+func answerNearby(ctx context.Context, sock *net.UDPConn, query, reply string) {
+	defer sock.Close()
+	stop := context.AfterFunc(ctx, func() { sock.Close() })
+	defer stop()
+	sock.SetReadDeadline(time.Now().Add(3 * time.Minute))
+	var data [64]byte
+	for ctx.Err() == nil {
+		n, from, err := sock.ReadFromUDP(data[:])
+		if err != nil {
+			return
+		}
+		if from.Port == nearbyPort && string(data[:n]) == query && nearbyNeighbor(from.IP, nearbyNetworks()) {
+			_, _ = sock.WriteToUDP([]byte(reply), from)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Second):
+			}
+		}
+	}
+}
+
+func nearbyNeighbor(from net.IP, subnets []*net.IPNet) bool {
+	if !from.IsPrivate() || from.To4() == nil {
 		return false
 	}
 	for _, network := range subnets {
@@ -115,20 +160,29 @@ func acceptsNearby(kind, message string, from net.IP, subnets []*net.IPNet) bool
 		}
 	}
 	for _, network := range subnets {
-		if network.Contains(from) {
+		if ones, bits := network.Mask.Size(); bits != 32 || ones == 0 || !network.Contains(from) {
+			continue
+		}
+		base := from.Mask(network.Mask).To4()
+		top := make(net.IP, 4)
+		for i := range top {
+			top[i] = base[i] | ^network.Mask[i]
+		}
+		if !base.Equal(from) && !top.Equal(from) {
 			return true
 		}
 	}
 	return false
 }
 
-func findNearby(ctx context.Context, kind string) []string {
+func acceptsNearby(kind, message string, from net.IP, subnets []*net.IPNet) bool {
+	return message != "" && message == nearbyMessage(kind) && nearbyNeighbor(from, subnets)
+}
+
+func findNearby(ctx context.Context, kind, hint string) []string {
 	ctx, cancel := context.WithTimeout(ctx, 2400*time.Millisecond)
 	defer cancel()
-	var nets []*net.IPNet
-	for _, subnets := range nearbyInterfaces() {
-		nets = append(nets, subnets...)
-	}
+	nets := nearbyNetworks()
 	if len(nets) == 0 {
 		return nil
 	}
@@ -146,6 +200,9 @@ func findNearby(ctx context.Context, kind string) []string {
 				_ = syscall.SetsockoptIPMreq(nearbyFD(fd), syscall.IPPROTO_IP, syscall.IP_ADD_MEMBERSHIP, &req)
 			}
 		})
+	}
+	if query, ip := nearbyQuery(kind), net.ParseIP(hint); query != "" && nearbyNeighbor(ip, nets) {
+		_, _ = sock.WriteToUDP([]byte(query), &net.UDPAddr{IP: ip, Port: nearbyPort})
 	}
 	var data [64]byte
 	var list []string
@@ -165,22 +222,38 @@ func findNearby(ctx context.Context, kind string) []string {
 }
 
 func pickNearby(view graphical, kind string) (string, error) {
+	return pickNearbyWithHint(view, kind, "")
+}
+
+func pickNearbyWithHint(view graphical, kind, hint string) (string, error) {
 	var found []string
-	guide{view}.working("Looking for nearby computers…", func() { found = findNearby(context.Background(), kind) })
-	if len(found) == 0 {
+	guide{view}.working("Looking for nearby computers…", func() { found = findNearby(context.Background(), kind, hint) })
+	return chooseNearby(view, found, hint)
+}
+
+func chooseNearby(view graphical, found []string, hint string) (string, error) {
+	choices := append([]string{}, found...)
+	if validHost(hint) && !slices.Contains(found, hint) {
+		choices = append(choices, "Saved Address · "+hint)
+	}
+	if len(choices) == 0 {
 		return "", nil
 	}
-	n, err := guide{view}.pick("Nearby Computers", "Choose the address shown on the other computer. Compare both codes before approving.", append(found, "Enter Address…"))
-	if err != nil || n == len(found) {
+	n, err := guide{view}.pick("Nearby Computers", "Check the address on the host. A saved address may be offline.", append(choices, "Enter Address…"))
+	if err != nil || n == len(choices) {
 		return "", err
+	}
+	if n == len(found) {
+		return hint, nil
 	}
 	return found[n], nil
 }
-func nearbyCommand(kind string) error {
+
+func nearbyCommand(kind, hint string) error {
 	if nearbyMessage(kind) == "" {
-		return errors.New("choose pair, temporary or transfer")
+		return errors.New("choose pair, temporary, transfer or offer")
 	}
-	hosts := findNearby(context.Background(), kind)
+	hosts := findNearby(context.Background(), kind, hint)
 	if len(hosts) == 0 {
 		return errors.New("no nearby host found. Enter the address shown by the other computer")
 	}

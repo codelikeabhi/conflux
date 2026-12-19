@@ -19,10 +19,13 @@ func extraCommand(hw hardware, args []string) (bool, error) {
 	case "transfer":
 		return true, transferCommand(args[1:])
 	case "nearby":
-		if len(args) != 2 {
-			return true, errors.New("choose pair, temporary or transfer")
+		if len(args) == 3 && nearbyQuery(args[1]) != "" {
+			return true, nearbyCommand(args[1], args[2])
 		}
-		return true, nearbyCommand(args[1])
+		if len(args) != 2 {
+			return true, errors.New("choose pair, temporary, transfer or offer")
+		}
+		return true, nearbyCommand(args[1], "")
 	case "diagnostics":
 		if len(args) != 1 {
 			return true, errors.New("diagnostics takes no additional arguments")

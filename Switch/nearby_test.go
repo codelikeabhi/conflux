@@ -36,3 +36,42 @@ func TestNearbyBroadcastLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestNearbyDirectedLookup(t *testing.T) {
+	_, network, _ := net.ParseCIDR("192.168.86.2/24")
+	network.IP = net.ParseIP("192.168.86.2")
+	nets := []*net.IPNet{network}
+	for _, ip := range []string{"", "8.8.8.8", "192.168.85.4", "192.168.86.0", "192.168.86.255", "192.168.86.2", "224.0.0.1", "::1", "pc.local"} {
+		if nearbyNeighbor(net.ParseIP(ip), nets) {
+			t.Fatal("should not send to", ip)
+		}
+	}
+	ip := net.ParseIP("192.168.86.12")
+	for _, kind := range []string{"offer", "transfer"} {
+		if nearbyQuery(kind) != "CONFLUX/1 FIND "+kind || acceptsNearby(kind, nearbyQuery(kind), ip, nets) ||
+			!acceptsNearby(kind, "CONFLUX/1 "+kind, ip, nets) {
+			t.Fatal("discovery framing", kind)
+		}
+	}
+	if nearbyQuery("pair") != "" || nearbyQuery("temporary") != "" || acceptsNearby("offer", "CONFLUX/1 transfer", ip, nets) {
+		t.Fatal("wrong discovery role")
+	}
+}
+
+func TestChooseNearbyWithFilteredAnnouncements(t *testing.T) {
+	for _, tc := range []struct {
+		found        []string
+		choice, want string
+	}{
+		{nil, "Saved Address", "desk.local"},
+		{[]string{"192.168.86.5"}, "192.168.86.5", "192.168.86.5"},
+		{[]string{"192.168.86.5"}, "Saved Address", "desk.local"},
+		{nil, "Enter Address", ""},
+	} {
+		view := &scriptedPanel{t, []string{tc.choice}}
+		got, err := chooseNearby(view, tc.found, "desk.local")
+		if err != nil || got != tc.want {
+			t.Fatal(got, err)
+		}
+	}
+}

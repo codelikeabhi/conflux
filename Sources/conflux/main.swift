@@ -6,7 +6,7 @@ let usage = """
     conflux check [standard]
     conflux diagnostics [standard] | compatibility [QUERY]
     conflux recover [DISPLAY_NUMBER] | handback DISPLAY_NUMBER
-    conflux nearby pair | temporary | transfer
+    conflux nearby pair | temporary | transfer [KNOWN_IP] | offer [KNOWN_IP]
     conflux workspace local | other | work | personal | mixed
     conflux status | capabilities | probe | layout-probe
     conflux usb-c | hdmi-1 | single | pbp | toggle-pbp | pip-off
@@ -70,8 +70,10 @@ do {
             matches.isEmpty
                 ? CompatibilityCatalog.noMatch
                 : (matches.map(\.text) + [CompatibilityCatalog.guidance]).joined(separator: "\n\n"))
-    } else if args.count == 2, args[0] == "nearby", let kind = NearbyKind(rawValue: args[1]) {
-        let candidates = await NearbyBeacon.find(kind)
+    } else if (2...3).contains(args.count), args[0] == "nearby", let kind = NearbyKind(rawValue: args[1]),
+        args.count == 2 || kind == .offer || kind == .transfer
+    {
+        let candidates = await NearbyBeacon.find(kind, hint: args.count == 3 ? args[2] : nil)
         if candidates.isEmpty {
             print("No nearby hosts found. Check the local network or enter an address manually.")
         } else {
