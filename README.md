@@ -174,7 +174,7 @@ If Conflux saves you a trip to the monitor buttons, **star the project on GitHub
 
 ## Build From Source
 
-**Trying the next version?** The [1.8 development guide](Docs/Preview18.md) covers display recovery, nearby computers, sending a single copy or file, and the other new tools. The downloads and Homebrew instructions above still install 1.7.
+**Trying the next version?** The [1.8 development guide](Docs/Preview18.md) covers display recovery, nearby computers and [direct transfers](Docs/Transfers.md). One computer can host while either sends a file or a single copy. The downloads and Homebrew instructions above still install 1.7.
 
 <details>
 <summary><strong>Mac, Linux &amp; Windows Build Commands</strong></summary>

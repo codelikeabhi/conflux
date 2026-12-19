@@ -27,22 +27,22 @@ If one computer loses control of a screen, try [Hand Back from the active comput
 - **Send Clipboard Once** sends just one copy after both people approve. Pause automatic sharing or stop temporary sharing on both computers **before** copying the intended text.
 - **Pause** keeps the pairing but stops automatic sync. Copying a secret while sync is running can send it to the other computer. Some password managers leave copies unmarked.
 
-For one regular file up to 256 MiB, choose **Receive** on the destination and **Send a File** on the sender. Compare all six code groups. Only the receiver can approve saving the item. Existing files are never replaced. [Transfer guide and safety limits](Transfers.md)
+For one regular file up to 256 MiB, choose **Host Here** on the computer that can accept connections. Pick **Join a Host** on the other. Either can choose **Send a File** if the other chooses **Receive**. Compare all six code groups. Only the receiver can approve saving the item. Existing files are never replaced. [Transfer guide and safety limits](Transfers.md)
 
 ## Nearby Computers
 
-Start hosting a new clipboard pairing, temporary session or transfer. The other computer looks for the matching session when you open Join or Send. Select the address shown by the host. You can enter it yourself if the list is empty.
+Start hosting a new clipboard pairing, temporary session or transfer. The other computer looks for the matching session when you join and choose a matching action. Select the address shown by the host. You can enter it yourself if the list is empty.
 
-A short announcement contains the session type. It does not include a computer name, certificate, file name or clipboard. The list uses the packet’s source address on a private IPv4 subnet. A nearby address is only a suggestion. Check the codes on both screens every time you pair or send an item.
+A short announcement contains the session type. For one-off transfers, Conflux can also ask a saved clipboard host directly when its private IPv4 address is on the current subnet. This checks one address. Conflux never scans an address range. It does not include a computer name, certificate, file name or clipboard. The list uses the packet’s source address on a private IPv4 subnet. A nearby address is only a suggestion. Check the codes on both screens every time you pair or send an item.
 
 | Operation | Local network traffic |
 | --- | --- |
-| Find a host | UDP 24804, multicast and local broadcast during setup |
+| Find a host | UDP 24804 for announcements and optional direct lookup during setup |
 | Establish a clipboard session | TCP 24802 |
 | Carry clipboard text during sync | TCP 24801 |
-| Transfer a single item | TCP 24803 on the receiver |
+| Transfer a single item | TCP 24803 on the host, for either direction |
 
-Keep these ports off the public internet. On a trusted network allow Local Network access when prompted. If the address works but discovery fails, the network may be filtering announcements. If the address also fails, check the receiver, Wi-Fi client isolation and the computer's incoming connection policy. A working automatic clipboard session only proves its own connection.
+Keep these ports off the public internet. On a trusted network allow Local Network access when prompted. If the address works but discovery fails, the network may be filtering announcements. If the address also fails, check Wi-Fi client isolation and try hosting on the other computer. A working automatic clipboard session only proves its own connection.
 
 ## Switch Pair
 
@@ -70,14 +70,14 @@ Conflux checks a single keyboard and mouse and rechecks both before a move. It u
 | Monitor recovery | Read-only LG 34U640B check in PBP. Simulations cover lost links, duplicate screens, stale inputs and returning only the second display. | A physical two-screen failure and return. No remote computer is allowed to trigger a display write. If DDC vanishes, use the monitor’s Input menu. |
 | Monitor database | The database distinguishes the tested Mac USB-C route from a read-only Arch HDMI observation on the same LG. The Arch package ran without installation. | Additional models, docks and controllers need independent reports. A match never enables a command. |
 | Switch Pair | Simulated HID++ reports exercise selection, stale data, unsupported devices and an interrupted move. | A real compatible Logitech pair, host arrival and a physical return. |
-| Discovery | Two isolated Linux systems discovered each other and completed an approved transfer. | Mac and Arch did not discover one another on the test Wi-Fi. Manual addressing still requires TCP reachability. |
-| Files and single copies | Swift and Go endpoint tests in both directions, isolated Mac pasteboards and Linux X11 and Wayland clipboard checks. Mac and Arch exchanged generated text and files over a temporary test tunnel. | Direct Mac ↔ Arch TCP 24803 timed out or was refused. The app does not set up tunnels or require SSH. |
+| Discovery | Two isolated Linux systems discovered each other. Arch found the Mac ready to send and ready to receive using a direct lookup on Wi-Fi. | Unsolicited announcements were filtered on the tested network. On a new desk you may need to enter the host address. |
+| Files and single copies | Mac and Arch exchanged generated files and test text directly over Wi-Fi in both directions with the Mac hosting. Isolated pasteboards and test buffers kept personal clipboards untouched. Both host roles passed Swift and Go interoperability tests. | The tested Arch firewall blocks incoming connections on TCP 24803. Arch can join and still send or receive. Linux hosting on this physical pair remains unverified. |
 | Updates | Both clients checked the public feed using a simulated older version. Actual Mac, Windows x64 and Arch x64 downloads passed digest verification. | Install and upgrade tests on clean desktops. Automatic downloads are opt-in. Installation is manual. |
 | Platforms | Native Mac build, Linux x64 and ARM64 container tests, Windows x64 and ARM64 build and static checks. | Windows desktop testing and real same-OS laptop pairs. |
 
 ## Next Test Run
 
-1. On two trusted desktops with direct local connectivity, start Receive. Check discovery and manual address entry separately. Compare codes, decline one offer, then accept fresh text and a small file in each direction. Compare file hashes and check that a duplicate cannot replace the original.
+1. On two trusted desktops with direct local connectivity, try each computer as the host. Check discovery and manual address entry separately. Compare codes, decline one offer, then accept fresh text and a small file in each direction. Compare file hashes and check that a duplicate cannot replace the original.
 2. With two verified displays and a fallback screen, disconnect one control path. Check that recovery can return the reachable display alone. Reconnect the missing display and refresh before resuming Follow.
 3. With supported peripherals and an independent way to control both computers, try a shared slot. Verify both connections on the destination, check the picture separately and return with the hardware buttons.
 4. Repeat on a real Windows desktop. Test each computer as host and client, including pairs running the same OS. Check that lock, sleep, cancellation, denied permissions and a dropped connection do not silently enable sharing.

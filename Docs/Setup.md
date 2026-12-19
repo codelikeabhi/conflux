@@ -4,7 +4,7 @@ Set up your desk from the Windows or Linux app. You can switch from the system t
 
 [Install](#start-the-client) · [Graphical Setup](#graphical-setup) · [Tray Menu](#tray-menu) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Recovery](#automation-and-recovery)
 
-For the 1.8 source build, see [New Tools and Test Coverage](Preview18.md).
+For the 1.8 source build, see [New Tools and Test Coverage](Preview18.md). To [send a file or one copy](Transfers.md), choose **Host Here** on the computer that can accept incoming connections. Either computer can send.
 
 ## Clipboard Sync
 
@@ -45,7 +45,7 @@ The table covers **Clipboard Sync** in 1.7. A protocol test uses isolated clipbo
 | **Linux** | Arch and Mac via a temporary test tunnel. Direct TCP timed out on the test network. | Go protocol tests and virtual desktop backends | Windows build only |
 | **Windows** | Windows build only | Windows build only | Windows build only |
 
-The ordinary Mac-hosted connection runs directly over the LAN without SSH. Linked Mouse has separate permissions and testing requirements. Monitor controls and window restoration run locally on the controlling computer.
+The ordinary Mac-hosted connection runs directly over the LAN without SSH. The tested Arch firewall blocks new inbound connections. Using Arch as the joining computer works for both directions. Linked Mouse has separate permissions and testing requirements. Monitor controls and window restoration run locally on the controlling computer.
 
 ## Linked Mouse
 
