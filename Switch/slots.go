@@ -44,6 +44,7 @@ func runSlots(arguments ...string) (slotResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, append([]string{"-I", "-S", "-B", "-"}, arguments...)...)
+	prepareHelper(cmd)
 	cmd.Stdin = strings.NewReader(slotProgram)
 	data, err := cmd.Output()
 	if err != nil || json.Unmarshal(data, &result) != nil {

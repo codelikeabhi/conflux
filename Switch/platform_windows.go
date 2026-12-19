@@ -29,7 +29,7 @@ var ps struct {
 func (platform) devices() ([]Device, error) {
 	if ps.cmd == nil {
 		cmd := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", enumerate)
-		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+		prepareHelper(cmd)
 		cmd.Stderr = os.Stderr
 		input, e := cmd.StdinPipe()
 		if e != nil {

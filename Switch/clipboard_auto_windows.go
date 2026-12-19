@@ -193,7 +193,7 @@ func enableWinClip(path string, p clipPair) error {
 	}
 	if err = clipboardLogin(exe); err == nil {
 		cmd := exec.Command(exe, "clipboard", "run")
-		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+		prepareHelper(cmd)
 		err = cmd.Start()
 		if err == nil {
 			cmd.Process.Release()

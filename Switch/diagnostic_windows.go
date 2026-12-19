@@ -50,7 +50,7 @@ func (platform) diagnosticDevices() ([]Device, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, filepath.Join(systemDir, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", enumerate)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	prepareHelper(cmd)
 	cmd.Stdin = strings.NewReader("list\n")
 	data, err := cmd.Output()
 	if err != nil {
