@@ -1,4 +1,6 @@
-# Conflux 1.8 Preview
+# Conflux 1.8
+
+[macOS and Linux · Stable](https://github.com/codelikeabhi/conflux/releases/tag/v1.8.0) · [Windows · Preview](https://github.com/codelikeabhi/conflux/releases/tag/v1.8.0-windows-preview)
 
 **One Desk. Any Computer.**
 

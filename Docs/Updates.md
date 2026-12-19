@@ -8,6 +8,8 @@ Conflux checks for updates only when you ask or turn on automatic checks. Stable
 | Windows | Tools → Software Updates | Quit Conflux. Extract the ZIP into a new folder, keep both executables together and launch `Conflux.exe`. Update any shortcuts pointing to the old folder. |
 | Linux | Tools → Software Updates | Quit Conflux. Open the matching local package in your package manager. For a portable install, extract the archive and replace the old binary. |
 
+**Release channels in 1.8.** [macOS and Linux](https://github.com/codelikeabhi/conflux/releases/tag/v1.8.0) are stable. Use the [Windows preview page](https://github.com/codelikeabhi/conflux/releases/tag/v1.8.0-windows-preview) for Windows downloads. The 1.8 updater recognizes numeric version tags and skips platform-specific tags such as `v1.8.0-windows-preview`.
+
 ## Choose a Schedule
 
 Use a one-time check to see whether a newer release is available. To include GitHub prereleases, opt into previews. This applies to manual and automatic checks.

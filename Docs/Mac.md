@@ -2,13 +2,13 @@
 
 [Overview](../README.md) · [Setup](#mac-setup) · [Keyboard & Mouse](#keyboard--mouse) · [Workspaces](#workspaces) · [Automation](#command-line) · [Troubleshooting](#troubleshooting)
 
-**Conflux 1.8 Preview** runs in the menu bar on Apple Silicon Macs with macOS 13 or later. You can switch a shared monitor manually, follow a pair of Bluetooth devices or follow a physical USB switch. Keep the Mac awake for automatic switching.
+**Conflux 1.8** runs in the menu bar on Apple Silicon Macs with macOS 13 or later. You can switch a shared monitor manually, follow a pair of Bluetooth devices or follow a physical USB switch. Keep the Mac awake for automatic switching.
 
 For a tour of 1.8, see [New Tools and Test Coverage](Preview18.md). **Check Compatibility** is now **Compatibility**. Monitor setup and reset have moved to **Help → Monitor Help & Setup**.
 
 ## Mac Setup
 
-Install from [Homebrew](#homebrew-setup) or [download the Mac ZIP](../README.md#macos) and move **Conflux.app** to Applications. Keep the separate `conflux` executable if you want [automation](#command-line). The preview is ad hoc signed and unnotarized. If macOS blocks it, [build from source](../README.md#build-from-source).
+Install from [Homebrew](#homebrew-setup) or [download the Mac ZIP](../README.md#macos) and move **Conflux.app** to Applications. Keep the separate `conflux` executable if you want [automation](#command-line). The Mac build is ad hoc signed and unnotarized. If macOS blocks it, [build from source](../README.md#build-from-source).
 
 1. Connect both computers to separate video inputs. Wake them, enable **DDC/CI** in the monitor menu and show the Mac full screen. Note the Mac’s physical input so you can return manually.
 2. Open **Conflux** from Applications and click the menu bar icon. On first launch, Conflux opens **Monitor Setup** when it detects a standard display. If necessary, choose **Set Up Another Monitor**. A recognized [LG 34U640B](#lg-34u640b) has separate controls.
@@ -34,7 +34,7 @@ Choose **This Mac** or **Other Computer** to change the picture on a single stan
 - [Clipboard Sync](Setup.md#clipboard-sync) works with another Mac, Linux or Windows computer. Choose the clipboard icon beside **Refresh**. Choose **Automatic** or **30 Minutes**, then **Host on This Mac** or **Join a Host**. Compare every group before you confirm. Pause before copying secrets. The gear opens Sync Settings.
 - [Linked Mouse](Linked.md) can also receive pointer input on this Mac. Choose **Devices → Network → Options → Receive Mouse**.
 
-The preview uses an ad hoc signature. On the test Mac, macOS indexed the two actions but declined registration without an Apple Team ID. Native Shortcuts invocation remains unverified. If you have an Apple signing identity, build with `CONFLUX_SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" ./build.sh`, substituting the exact name from `security find-identity -v -p codesigning`.
+The Mac build uses an ad hoc signature. On the test Mac, macOS indexed the two actions but declined registration without an Apple Team ID. Native Shortcuts invocation remains unverified. If you have an Apple signing identity, build with `CONFLUX_SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" ./build.sh`, substituting the exact name from `security find-identity -v -p codesigning`.
 
 - In **Shortcuts**, search for **Conflux**. Start with **Check Display Compatibility** for a read-only report. Add **Switch Display** and choose **This Mac** before creating an **Other Computer** action. **Work**, **Personal** and **Mixed** require a verified multi-display workspace. Arrival Mode permits only the local destination. These actions change the picture only and require an unlocked Mac.
 - If the actions are missing or cannot run, use **Run Shell Script** with the full path to the companion executable. For a local build in `~/Conflux`, try `"$HOME/Conflux/dist/conflux" check` for the dedicated profile or append `standard` for other displays. For a return action, replace `check` with `usb-c` for the dedicated profile or `workspace local` for a saved standard setup. These commands run independently of the app’s window restoration.
@@ -209,7 +209,7 @@ Drag **Brightness** or **Contrast** and release to apply. Conflux reads back the
 - **Picture by Picture** — Click **PBP 50/50** or press ⌃⌥⌘P. Choose **Single** for full width. If half is blank, select the secondary source in the LG menu and enable video output on that computer.
 - **Picture in Picture** — Enable the inset on the LG under **Input → PBP/PIP**. Refresh Conflux, then choose **Close PIP** or press ⌃⌥⌘I. Closing PIP leaves PBP intact.
 
-Automatic switching pauses in both layouts. PIP activation, inset size and position, source assignment, unequal splits, HDMI 2 and standalone DisplayPort have no verified controls in this preview.
+Automatic switching pauses in both layouts. PIP activation, inset size and position, source assignment, unequal splits, HDMI 2 and standalone DisplayPort have no verified controls in this release.
 
 ### LG Commands
 

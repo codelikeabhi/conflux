@@ -14,7 +14,7 @@ cask "conflux" do
   binary "conflux"
 
   caveats <<~EOS
-    This preview is ad hoc signed and has not been notarized by Apple.
+    This build is ad hoc signed and has not been notarized by Apple.
     Open Conflux from Applications. Its controls appear in the menu bar.
     Run conflux --help for compatibility checks and saved workspace commands.
   EOS

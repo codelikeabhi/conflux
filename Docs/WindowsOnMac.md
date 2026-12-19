@@ -2,7 +2,7 @@
 
 [Mac Guide](Mac.md) · [Workspaces](Mac.md#workspaces) · [Troubleshooting](Mac.md#troubleshooting)
 
-Some displays disconnect from macOS when you switch inputs. Your Mac may gather the open windows onto a laptop screen or a second monitor. In the 1.7 preview, Conflux can remember the original positions and sizes and try to put those windows back when you return.
+Some displays disconnect from macOS when you switch inputs. Your Mac may gather the open windows onto a laptop screen or a second monitor. Conflux can remember the original positions and sizes and try to put those windows back when you return.
 
 **Restore Windows is off by default.** If your monitor stays connected and macOS leaves your windows in place, you can skip this feature.
 
@@ -29,6 +29,6 @@ Conflux keeps window references and geometry in memory for one round trip, up to
 
 Hidden apps, minimized and full-screen windows, windows spanning displays, mirrored displays and apps that do not expose the required Accessibility controls can be skipped. Keep the Mac awake and avoid dragging windows while displays reconnect. A different display identifier after reconnecting can prevent a match.
 
-The preview limits capture to 60 windows and gives slow apps a short time to respond. An app may refuse a resize or enforce its own minimum size. Conflux checks the resulting frame and reports partial results. The original app must remain open. Conflux cannot reopen documents, recreate Spaces or launch closed apps.
+Conflux limits capture to 60 windows and gives slow apps a short time to respond. An app may refuse a resize or enforce its own minimum size. Conflux checks the resulting frame and reports partial results. The original app must remain open. Conflux cannot reopen documents, recreate Spaces or launch closed apps.
 
 Geometry, cancellation and matching checks have automated coverage, including a hidden test window owned by the test process. Restoring windows in third-party apps across a physical display disconnect still needs hardware validation.

@@ -79,7 +79,7 @@ Run `uname -m` to check your CPU. Pick one command for your distribution from th
 | Fedora | `sudo dnf install ./conflux-switch-1.8.0-1.x86_64.rpm` | `sudo dnf install ./conflux-switch-1.8.0-1.aarch64.rpm` |
 | Arch / Arch Linux ARM | `sudo pacman -U ./conflux-switch-1.8.0-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./conflux-switch-1.8.0-1-aarch64.pkg.tar.zst` |
 
-These preview packages are unsigned. If you have the checksum list, run `sha256sum --ignore-missing -c Conflux-1.8.0-linux-SHA256SUMS` in your download folder and check for the name of your file and `OK`. They depend on BlueZ, ddcutil and Zenity. Open **Conflux Switch** in your application menu. The launcher runs `conflux-switch desktop` without opening a terminal. This guide is installed at `/usr/share/doc/conflux-switch/Setup.md`. To remove the package use `sudo apt remove conflux-switch`, `sudo dnf remove conflux-switch` or `sudo pacman -R conflux-switch`.
+These Linux packages are unsigned. If you have the checksum list, run `sha256sum --ignore-missing -c Conflux-1.8.0-linux-SHA256SUMS` in your download folder and check for the name of your file and `OK`. They depend on BlueZ, ddcutil and Zenity. Open **Conflux Switch** in your application menu. The launcher runs `conflux-switch desktop` without opening a terminal. This guide is installed at `/usr/share/doc/conflux-switch/Setup.md`. To remove the package use `sudo apt remove conflux-switch`, `sudo dnf remove conflux-switch` or `sudo pacman -R conflux-switch`.
 
 **Portable Option** — Extract the Linux `.tar.gz` or ZIP for x64 or ARM64. Install BlueZ with `bluetoothctl` and `ddcutil` separately. On Arch use `bluez`, `bluez-utils` and `ddcutil`. Install Zenity for the graphical interface, then run `./conflux-switch desktop` from the extracted folder. For a terminal menu use `./conflux-switch` without arguments. If your ZIP tool dropped the executable bit, run `chmod +x conflux-switch` first.
 
@@ -87,7 +87,7 @@ These preview packages are unsigned. If you have the checksum list, run `sha256s
 
 ### Windows 10 and 11
 
-Extract the Windows ZIP for x64 or ARM64. Open **Conflux.exe** for the graphical app. Keep **conflux-switch.exe** for scripts and the terminal menu. Both use the Windows monitor configuration API. Bluetooth discovery uses built-in Windows PowerShell. USB Switch Follow uses Windows SetupAPI and can run without Bluetooth or PowerShell. Device policies may block PowerShell or Windows Runtime access. Leave security settings intact.
+**Windows is in preview.** Download the [Windows ZIP for x64 or ARM64](https://github.com/codelikeabhi/conflux/releases/tag/v1.8.0-windows-preview) and extract it. Both builds are unsigned. Open **Conflux.exe** for the graphical app. Keep **conflux-switch.exe** for scripts and the terminal menu. Both use the Windows monitor configuration API. Bluetooth discovery uses built-in Windows PowerShell. USB Switch Follow uses Windows SetupAPI and can run without Bluetooth or PowerShell. Device policies may block PowerShell or Windows Runtime access. Leave security settings intact.
 
 ## Graphical Setup
 

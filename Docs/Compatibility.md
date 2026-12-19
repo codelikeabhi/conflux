@@ -32,7 +32,7 @@ Results apply to the tested connection. Reports from new desks should include su
 
 The dedicated Mac profile uses separate controls. Its **Last Request** is command history. It cannot detect which picture is visible. Choose the actual result under **What You Saw** when copying a report.
 
-## Preview Test Coverage
+## Test Coverage
 
 - **Standard inputs and workspaces** have automated tests with simulated monitors, including incomplete switches. Physical two-display testing is pending.
 - **USB Switch Follow** has simulated connection, reset and return tests plus read-only USB enumeration on a Mac. A physical USB switch is still needed for a live trial.
