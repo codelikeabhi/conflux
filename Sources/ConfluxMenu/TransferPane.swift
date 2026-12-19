@@ -153,13 +153,20 @@ struct TransferPane: View {
         }.buttonStyle(PanelButton(tile: true))
     }
 
-    private func selectFile(_ host: String) {
+    @MainActor static func filePanel() -> NSOpenPanel {
         let panel = NSOpenPanel()
+        panel.title = "Conflux"
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.resolvesAliases = false
         panel.prompt = "Review"
+        // Some macOS layouts hide an open panel’s title bar.
         panel.message = "Choose one file up to 256 MiB. Reopen Conflux to compare both screens."
+        return panel
+    }
+
+    private func selectFile(_ host: String) {
+        let panel = Self.filePanel()
         panel.begin { [session] result in
             if result == .OK, let file = panel.url { session.sendFile(file, to: host) }
         }

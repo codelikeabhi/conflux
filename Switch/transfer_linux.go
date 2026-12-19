@@ -18,7 +18,7 @@ func transferAddress() (string, error) {
 }
 
 func transferPickFile() (string, error) {
-	raw, e := zenity("--file-selection", "--title=Conflux • Choose One File").Output()
+	raw, e := zenity("--file-selection").Output()
 	if e != nil {
 		return "", canceled
 	}

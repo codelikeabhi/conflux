@@ -16,6 +16,9 @@ func TestTrayEntries(t *testing.T) {
 		{Profile{}, 1}, {p, 2}, {profile, 3}, {pair(), 5},
 	} {
 		m := newTray(test.p, nil)
+		if title, _ := m.state(); title != "Conflux" {
+			t.Fatal(title)
+		}
 		if len(m.items) != test.count || m.items[test.count-1].command != "quit" {
 			t.Fatal(m.items)
 		}
@@ -37,7 +40,7 @@ func TestTrayActions(t *testing.T) {
 		m.choose(id, changed)
 	}
 	m.choose(3, changed)
-	if _, busy := m.state(); !busy {
+	if title, busy := m.state(); !busy || title != "Conflux • Switching…" {
 		t.Fatal("tray not busy")
 	}
 	select {
@@ -63,7 +66,7 @@ func TestTrayActions(t *testing.T) {
 			t.Fatal("no update")
 		}
 	}
-	if s, busy := m.state(); busy || s != "Check Conflux terminal" {
+	if s, busy := m.state(); busy || s != "Conflux • Check the terminal" {
 		t.Fatal(s, busy)
 	}
 	m.choose(5, changed)

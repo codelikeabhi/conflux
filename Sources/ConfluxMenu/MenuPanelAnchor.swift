@@ -18,6 +18,7 @@ struct MenuPanelAnchor: NSViewRepresentable {
             center.removeObserver(self)
             settled?.cancel()
             guard let window else { return }
+            window.title = "Conflux"
             for name in [NSWindow.didBecomeKeyNotification, NSWindow.didChangeOcclusionStateNotification,
                          NSWindow.didChangeScreenNotification, NSWindow.didChangeBackingPropertiesNotification,
                          NSWindow.didMoveNotification, NSWindow.didResizeNotification] {

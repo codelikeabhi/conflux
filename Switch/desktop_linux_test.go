@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -21,5 +22,20 @@ func TestVirtualSetup(t *testing.T) {
 	p, err := load()
 	if err != nil || !slices.Equal(hw.writes, []int{17, 15}) || !p.Manual || !p.Verified {
 		t.Fatal(p, hw, err)
+	}
+}
+
+func TestLinuxDialogTitles(t *testing.T) {
+	for _, kind := range []string{"--file-selection", "--entry", "--info", "--list", "--question", "--progress", "--text-info"} {
+		cmd := zenity(kind)
+		var titles []string
+		for _, arg := range cmd.Args {
+			if strings.HasPrefix(arg, "--title=") {
+				titles = append(titles, arg)
+			}
+		}
+		if !slices.Equal(titles, []string{"--title=Conflux"}) {
+			t.Fatal(kind, titles)
+		}
 	}
 }

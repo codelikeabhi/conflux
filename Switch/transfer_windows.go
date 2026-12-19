@@ -36,7 +36,11 @@ func transferPickFile() (string, error) {
 		reservedFlags, flagsEx          uint32
 	}
 	buf := make([]uint16, 32768)
-	p := picker{file: &buf[0], maxFile: uint32(len(buf)), flags: 0x00080000 | 0x1000 | 0x800 | 0x8 | 0x02000000}
+	caption, err := syscall.UTF16PtrFromString(appTitle)
+	if err != nil {
+		return "", err
+	}
+	p := picker{caption: caption, file: &buf[0], maxFile: uint32(len(buf)), flags: 0x00080000 | 0x1000 | 0x800 | 0x8 | 0x02000000}
 	p.size = uint32(unsafe.Sizeof(p))
 	ok, _, _ := syscall.NewLazyDLL(filepath.Join(systemDir, "comdlg32.dll")).NewProc("GetOpenFileNameW").Call(uintptr(unsafe.Pointer(&p)))
 	if ok == 0 {

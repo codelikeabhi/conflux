@@ -29,7 +29,7 @@ type trayMenu struct {
 }
 
 func newTray(p Profile, run func(string) error) *trayMenu {
-	m := &trayMenu{run: run, quit: make(chan struct{}), status: "Conflux"}
+	m := &trayMenu{run: run, quit: make(chan struct{})}
 	if p.Verified && p.valid() {
 		m.items = append(m.items, trayAction{"This Computer", "home"})
 		if p.Other != 0 {
@@ -49,14 +49,17 @@ func (m *trayMenu) state() (string, bool) {
 	if !m.busy && m.agent != nil {
 		if active, s := m.agent.state(); active {
 			if s != "" {
-				return "Conflux • " + s, false
+				return appTitle + " • " + s, false
 			}
-			return "Conflux • Background Controls", false
+			return appTitle + " • Background Controls", false
 		} else if s != "" && s != "Paused" {
-			return "Controls stopped • Open Conflux", false
+			return appTitle + " • Controls stopped", false
 		}
 	}
-	return m.status, m.busy
+	if m.status == "" {
+		return appTitle, m.busy
+	}
+	return appTitle + " • " + m.status, m.busy
 }
 
 // Menus provide only a numeric selection. Ignore duplicate clicks during a
@@ -86,7 +89,7 @@ func (m *trayMenu) choose(id int, changed func()) {
 		m.status = "Monitor reported • " + action.title
 		if err != nil {
 			fmt.Println(err)
-			m.status = "Check Conflux terminal"
+			m.status = "Check the terminal"
 			if m.desktop {
 				m.status = "Switch stopped"
 			}
